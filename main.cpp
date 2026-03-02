@@ -28,7 +28,7 @@
 *   Minimal use of temporary containers. Watch their flow.
 */
 
-// v1.4.0.1
+// v1.4.1
 
 #include <iostream>
 #include <string>
@@ -614,9 +614,9 @@ class List {
             if (!merge) cout << "No nodes to delete.\n";
             return;
         }
-        printList();
         int locIndex;
         if (!merge) {
+            printList();
             cout << "Enter node number to delete:\n";
             while (true) {
                 fInput::getline(input);
@@ -718,7 +718,7 @@ class List {
         for (const node* current = head; current != nullptr; current = current->link) {
             if (target.insertAtEnd(true, current->info)) {
                 sentN++;
-            } else { // Revert in case of failure
+            } else { // Rollback in case of failure
                 int targetN = target.countList(false);
                 for (int i = 0; i < sentN; i++) target.deleteNodeAtLocation(true, targetN - sentN + 1);
                 return false;
@@ -820,7 +820,7 @@ class System {
     void about() {
         cout<< "\n"
             << "\t========================================================\n"
-            << "\t\t    Mega Linked List Manager v1.4.0\n"
+            << "\t\t    Mega Linked List Manager v1.4.1\n"
             << "\t\t  Copyright (C) 2026 M. Reza Saberi J.\n"
             << "\tThis application is free software, licensed under GPLv3.\n"
             << "\t       GitLab, Codeberg and GitHub: RezaFrequency\n"
@@ -1043,7 +1043,7 @@ class Operator {
                 << "Enter corresponding number:\n";
             while (true) {
                 fInput::getline(input);
-                if (fInput::isInteger(input, menuNumber) && menuNumber >= 0 && menuNumber <= 15) break;
+                if (fInput::isInteger(input, menuNumber) && menuNumber >= 0 && menuNumber <= 16) break;
                 cout << "Enter a valid number:\n";
             }
             switch (menuNumber) {
