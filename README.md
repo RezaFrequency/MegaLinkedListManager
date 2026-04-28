@@ -7,12 +7,14 @@
 
 ### List Lifecycle
 - **Create, select, rename, and delete** multiple lists stored in a central vault.
+- **Save and load** the vault to/from a CSV file, enabling persistent storage across sessions.
 
 ### Single-List Operations
 - **Insert:** Insert nodes at the beginning, end, at a specific index, or stably into sorted lists.
 - **Delete:** Delete nodes by specific index or value, or delete all nodes.
 - **Search:** Locate values with address and index reporting, optimized based on the list's sorted state.
 - **Update:** Modify value of a specific node.
+- **Evaluate:** Display sum and average of nodes values.
 - **Sort:** Sort nodes using optimized Bubble Sort.
 - **Reverse:** Reverse order of nodes.
 - **Visualize:** Visualize list structure and node linkages, or nodes with details.
@@ -43,7 +45,7 @@ This project was engineered with a focus on stability, modularity, and explicit 
 
 ### 3. Input Validation
 This application implements a custom input handling system, as fInput Class:
-- Safe Input Reading: Handles std::cin stream corruption and EOF conditions.
+- Safe Input Reading: Handles EOF conditions and stream failures for both console and file input.
 - Input Sanitization: Removes excessive whitespace, validates printable characters, and normalizes input before processing.
 - Type Validation: Directly parses strings to validate integer and floating-point numbers and reject invalid formats before processing.
 - Overflow Protection: Includes boundary checks to prevent overflow during input.
@@ -53,7 +55,7 @@ The following points highlight a selection of notable implementation details:
 - Node Architecture: Custom node structure with double data storage and pointer to next node.
 - Optimized Operations: Various operations (including extended CRUD operations, at both node and list levels) are implemented, with precise pointer reassignment and attention to efficiency.
 - Single Node Constructor: Controlled node creation via a central private method, with overflow and exception handling.
-- Tail Tracking: Lists maintain tail (last node) pointer in addition to head (first node) pointer, to optimize operations (e.g., list creation, node insertion and sending, lists merging and duplication).
+- Tail Tracking: Lists maintain tail (last node) pointer in addition to head (first node) pointer, to optimize operations (e.g., list creation and loading, node insertion and sending, lists merging and duplication).
 - Sorted Status Tracking: Real-time tracking of sorted status, enabling algorithmic optimizations.
 
 ### 5. Algorithm Optimizations 
@@ -66,7 +68,15 @@ The following points highlight a selection of notable implementation details:
 	- No Separate Traverse: Tracking logic leverages existing deletion logic, achieving O(k) average-case complexity.
 - Search logic is optimized based on whether a list is sorted or not.
 
-### 6. Other Applied Principles
+### 6. Persistent Storage
+
+- CSV Format: All lists are saved to a human‑readable CSV file (`MLLM_vault.csv`), with one list per line and values at full precision.
+- Atomic Saving: Data is first saved to a temporary file, then renamed to the target file, keeping current save file untouched in case of mid‑save failures.
+- Atomic Loading: Data is first loaded to a temporary container. The vault will be updated only after save file successful parsing and user confirmation, keeping the existing state untouched on failure or cancellation.
+- Fault‑Tolerant Loading: As well as missing/empty/unreadable save file handling, the loader subsystem detects invalid formatting, duplicate list names and memory allocation errors, and reports encountered issues with exact counts for each category. Then offers the user the choice to load or discard the valid portion of the data.
+- Overwrite Protection: User confirmation is required to overwrite existing save file when saving, and existing lists when loading.
+
+### 7. Other Applied Principles
 - Member Access Control: Strict encapsulation through private data members and public interface methods.
 - State Awareness: Methods are marked as const where appropriate to ensure they do not inadvertently modify list data during read operations.
 - Edge cases are considered and handled.
@@ -75,18 +85,18 @@ The following points highlight a selection of notable implementation details:
 ## 💻 Compilation & Usage
 
 ### Prerequisites
-- A C++ compiler with support for C++11 or later (GCC, Clang, MSVC, MinGW, etc.)
+- A C++ compiler with support for C++17 or later (GCC, Clang, MSVC, MinGW, etc.)
 
 ### Compilation
 After navigating to the source code directory, compile the application using one of the following commands:
 
 macOS/Linux:
 ```bash
-clang++ -std=c++11 -O3 main.cpp -o MLLM
+clang++ -std=c++17 -O3 main.cpp -o MLLM
 ```
 Windows/Linux:
 ```bash
-g++ -std=c++11 -O3 main.cpp -o MLLM.exe
+g++ -std=c++17 -O3 main.cpp -o MLLM.exe
 ```
 
 ### Execution
