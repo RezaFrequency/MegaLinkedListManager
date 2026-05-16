@@ -28,7 +28,7 @@
 *   Minimal use of temporary containers. Watch their flow.
 */
 
-// v1.6.0.3
+// v1.7.0.2
 
 #include <iostream>
 #include <iomanip>
@@ -48,28 +48,13 @@ class initializer_error : public exception {};
 
 // Manages input acquisition, safety, validation, and sanitization.
 class fInput {
-    
+
+    public:
+
     // std::getline with failure management
     static void getline(string& s) {
         if (!std::getline(cin, s)) throw input_error();
     }
-
-    // Validates input (only unsigned integer)
-    static bool isUInteger(const string& s, unsigned int& result) {
-        if (s.empty()) return false;
-        if (s.size() > 1 && s[0] == '0') return false;
-        unsigned int temp = 0;
-        for (string::size_type i = 0; i < s.size(); i++) {
-            if (!isdigit(static_cast<unsigned char>(s[i]))) return false;
-            unsigned int digit = s[i] - '0';
-            if (temp > (numeric_limits<unsigned int>::max() - digit) / 10) return false;
-            temp = temp * 10 + digit;
-        }
-        result = temp;
-        return true;
-    }
-
-    public:
 
     // Validates input (integer or floating-point)
     static bool isNumber(const string& s, double& result) {
@@ -98,6 +83,21 @@ class fInput {
         whole = (s[0] != '-') ? (whole + frac) : -(whole + frac);
         if (!isfinite(whole)) return false;
         result = whole;
+        return true;
+    }
+
+    // Validates input (only unsigned integer)
+    static bool isUInteger(const string& s, unsigned int& result) {
+        if (s.empty()) return false;
+        if (s.size() > 1 && s[0] == '0') return false;
+        unsigned int temp = 0;
+        for (string::size_type i = 0; i < s.size(); i++) {
+            if (!isdigit(static_cast<unsigned char>(s[i]))) return false;
+            unsigned int digit = s[i] - '0';
+            if (temp > (numeric_limits<unsigned int>::max() - digit) / 10) return false;
+            temp = temp * 10 + digit;
+        }
+        result = temp;
         return true;
     }
 
@@ -278,17 +278,17 @@ class List {
 
     // Utilized by List constructor for initializer error recovery, List destructor and List::sendNodes()
     void resetList(bool systemCall = false) {
-        if (!systemCall && fInput::getYesNo("Are you sure you want to reset list \"" + name + "\"?: (y/n)\n") == "n") return;
+        if (!systemCall && fInput::getYesNo("Are you sure you want to reset list \"" + name + "\"?: (y/n)\n") == "n") {
+            cout << "Resetting cancelled.\n";
+            return;
+        }
         while (head) {
             node* next = head->link;
             delete head;
             head = next;
         }
-        tail = nullptr;
-        if (newNode) {
-            delete newNode;
-            newNode = nullptr;
-        }
+        delete newNode;
+        newNode = tail = nullptr;
         nodesCount = 0;
         isSorted = true;
         if (!systemCall) cout << "List \"" << name << "\" got reset.\n";
@@ -308,12 +308,12 @@ class List {
             cout << "\nList \"" << name << "\" is empty.\n\n";
             return;
         }
-        cout<< setprecision(numeric_limits<double>::digits10)
-            << "\nVisualization of list \"" << name << "\":\n\n"
+        cout<< "\nVisualization of list \"" << name << "\":\n\n"
+            << setprecision(numeric_limits<double>::digits10)
             << "[Node 1]: " << head->info << " --> " << flush;
-        unsigned int i = 1;
-        for (const node* ptr = head->link; ptr; ptr = ptr->link) {
-            cout << "[" << ++i << "]: " << ptr->info << " -->";
+        unsigned int i = 2;
+        for (const node* ptr = head->link; ptr; ptr = ptr->link, i++) {
+            cout << "[" << i << "]: " << ptr->info << " -->";
             (i % 6 != 0) ? cout << " " << flush : cout << endl;
         }
         cout << "Null\n" << endl;
@@ -326,9 +326,9 @@ class List {
         }
         cout<< "\nNodes' details of list \"" << name << "\":\n\n"
             << setprecision(numeric_limits<double>::digits10);
-        unsigned int i = 0;
-        for (const node* ptr = head; ptr; ptr = ptr->link) {
-            cout << "Node " << ++i << " --> Address: " << ptr << " --> Value: " << ptr->info << endl; // Shows address to demonstrate DS
+        unsigned int i = 1;
+        for (const node* ptr = head; ptr; ptr = ptr->link, i++) {
+            cout << "Node " << i << " --> Address: " << ptr << " --> Value: " << ptr->info << endl; // Shows address to demonstrate DS
         }
         cout << endl;
     }
@@ -370,7 +370,7 @@ class List {
     }
 
     void printSortedStatus() const {
-        cout << "List \"" << name << "\" is " << (isSorted ? "sorted.\n" : "not sorted.\n");
+        cout << "List \"" << name << "\" is " << (isSorted ? "" : "not ") << "sorted.\n";
     }
 
     // Utilized by System::listNameChanger()
@@ -385,25 +385,19 @@ class List {
         }
         value = fInput::getValue("Enter the value you're searching for:\n");
         cout << "Starting search..." << endl;
-        unsigned int loc = 0;
+        const node* ptr = head;
+        unsigned int i = 1;
         bool found = false;
+        auto printResult = [&]() {
+            cout << "Value found at address " << ptr << " as node " << i << "." << endl;
+            found = true;
+        };
         if (isSorted) { // Leverages sorted status to optimize search
-            const node* ptr = head;
-            while (ptr->link && ptr->info < value) {
-                ptr = ptr->link;
-                loc++;
-            }
-            while (ptr && ptr->info == value) {
-                cout << "Value found at address " << ptr << " as node " << ++loc << "." << endl;
-                found = true;
-                ptr = ptr->link;
-            }
+            for (; ptr->link && ptr->info < value; ptr = ptr->link, i++);
+            for (; ptr && ptr->info == value; ptr = ptr->link, i++) printResult();
         } else {
-            for (const node* ptr = head; ptr; ptr = ptr->link) {
-                if (ptr->info == value) {
-                    cout << "Value found at address " << ptr << " as node " << ++loc << "." << endl;
-                    found = true;
-                } else loc++;
+            for (; ptr; ptr = ptr->link, i++) {
+                if (ptr->info == value) printResult();
             }
         }
         if (!found) cout << "Value not found.\n";
@@ -416,11 +410,14 @@ class List {
         if (isSorted) {
             if (!systemCall) cout << "List is already sorted.\n";
             return;
-        } else if (!systemCall && fInput::getYesNo("Are you sure you want to sort list \"" + name + "\"?: (y/n)\n") == "n") {
-            cout << "Sorting cancelled.\n";
-            return;
         }
-        if (!systemCall) cout << "Starting sort..." << endl;
+        if (!systemCall) {
+            if (fInput::getYesNo("Are you sure you want to sort list \"" + name + "\"?: (y/n)\n") == "n") {
+                cout << "Sorting cancelled.\n";
+                return;
+            }
+            cout << "Starting sort..." << endl;
+        }
         bool swappedInner;
         bool swapped; // Best and average-case optimizer
         unsigned int swapIndex = nodesCount - 1; // Average-case optimizer
@@ -464,15 +461,12 @@ class List {
             return;
         }
         node *prev = nullptr, *current = head, *next = head->link; // Helper pointers
-        // anomaly: A locigal value which indicates if any out-of-order value exists in the list.
+        // anomaly: A logical value which indicates if any out-of-order value exists in the list.
         // Utilized as a part of optimized sorted status tracking code, in List::[reverseList(), updateNode(), deleteNodeAtLocation(), deleteNodesWithValue()]
         bool anomaly = false;
-        while (next) {
+        for (; next; prev = current, current = next, next = next->link) {
             current->link = prev;
             if (!anomaly) anomaly = (current->info < next->info);
-            prev = current;
-            current = next;
-            next = next->link;
         }
         current->link = prev;
         tail = head;
@@ -501,7 +495,7 @@ class List {
         node* loc = head;
         if (head) {
             if (locIndex != 0 && locIndex != nodesCount) {
-                for (unsigned int i = 1; i < locIndex; i++) loc = loc->link;
+                for (unsigned int i = 1; i < locIndex; i++, loc = loc->link);
                 newNode->link = loc->link;
                 loc->link = newNode;
                 if (isSorted) isSorted = (loc->info <= loc->link->info && loc->link->info <= loc->link->link->info);
@@ -536,7 +530,7 @@ class List {
         if (head) {
             if (newNode->info >= head->info) { // Insertion at not beginning
                 node* ptr = head;
-                while (ptr->link && ptr->link->info <= newNode->info) ptr = ptr->link;
+                for (; ptr->link && ptr->link->info <= newNode->info; ptr = ptr->link);
                 newNode->link = ptr->link;
                 if (!ptr->link) tail = newNode;
                 ptr->link = newNode;
@@ -565,13 +559,12 @@ class List {
         node* loc = head;
         double prevValue;
         bool anomaly = false;
-        for (unsigned int i = 1; i < locIndex; i++) {
+        for (unsigned int i = 1; i < locIndex; i++, loc = loc->link) {
             if (i != locIndex - 1) {
                 if (!anomaly) anomaly = (loc->info > loc->link->info);
             } else {
                 prevValue = loc->info;
             }
-            loc = loc->link;
         }
         loc->info = value;
         // Sorted status tracking
@@ -690,16 +683,16 @@ class List {
                 ptr = ptr->link;
             }
         }
-        if (!isSorted) isSorted = (!anomaly); // Defensive check
+        if (!isSorted) isSorted = (!anomaly);
         if (!systemCall) cout << deleteCount << " nodes with value " << value << " found and deleted.\n";
     }
 
     // Sends nodes to other lists. Utilized by System::[nodeSender(), listMerger(), listDuplicator()]
     bool sendNodes(List& target, bool sendAll = true, const double& sendValue = 0.0) {
         unsigned int sentNodes = 0;
-        for (const node* current = head; current; current = current->link) {
-            if (!sendAll && current->info != sendValue) continue;
-            if (!target.insertNode(false, true, true, current->info)) { // Rollback in case of node creation failure 
+        for (const node* ptr = head; ptr; ptr = ptr->link) {
+            if (!sendAll && ptr->info != sendValue) continue;
+            if (!target.insertNode(false, true, true, ptr->info)) { // Rollback in case of node creation failure 
                 unsigned int currentNodesCount = target.getNodesCount();
                 for (unsigned int i = 0; i < sentNodes; i++) target.deleteNodeAtLocation(true, currentNodesCount - sentNodes + 1);
                 return false;
@@ -719,13 +712,26 @@ class System {
     // Database
     map<string, List*> vault;
 
+    // Multi-state Settings
+    map<string, unsigned int> settings = {
+        {"Auto save", 0},
+        {"Auto load", 0}
+    };
+
     List *currentList = nullptr, *currentListSecond = nullptr;
     string input;
 
-    System() {}
-
-    System(const System&) = delete;
-    System& operator=(const System&) = delete;
+    System() {
+        cout<< "\n\n\t=== Mega Linked List Manager ===\n"
+            << "\t  === By M. Reza Saberi J. ===\n\n"
+            << "\t            Welcome\n";
+        // Loading settings and vault
+        if (!settingsLoader()) {
+            cout << "\nLoading settings failed.\n";
+            return;
+        }
+        if (settings["Auto load"] != 0) cout << "\nAuto load " << (vaultLoader(true) ? "complete" : "failed") << ".\n";
+    }
 
     // Selects a list to operate on
     List* selectList(const string& prompt = "Enter list name to select:\n") {
@@ -764,6 +770,71 @@ class System {
         cout << "List \"" << it->first << "\" selected.\n";
     }
 
+    // Utilized by System::settingsChanger() and System destructor
+    bool settingsSaver() const {
+        const string settingscsv = "MLLM_settings.csv", settingstmp = "MLLM_settings.tmp";
+        error_code ec;
+        auto badSave = [&]() {
+            filesystem::remove(settingstmp, ec);
+            return false;
+        };
+        ofstream tempF(settingstmp);
+        if (!tempF.is_open()) return badSave();
+        for (const auto& [settingName, settingValue] : settings) {
+            tempF << settingName << ',' << settingValue << endl;
+            if (tempF.fail()) {
+                tempF.close();
+                return badSave();
+            }
+        }
+        tempF.close();
+        if (tempF.fail()) return badSave();
+        filesystem::rename(settingstmp, settingscsv, ec);
+        if (ec) return badSave();
+        return true;
+    }
+
+    // Loads genuine settings CSV.
+    // Utilized by System constructor
+    bool settingsLoader() {
+        const string settingscsv = "MLLM_settings.csv";
+        error_code ec;
+        if (!filesystem::exists(settingscsv, ec)) {
+            if (ec) return false;
+            return true;
+        }
+        ifstream saveF(settingscsv);
+        if (!saveF.is_open()) return false;
+        if (filesystem::file_size(settingscsv, ec) == 0) {
+            if (ec) return false;
+            return true;
+        }
+        map<string, unsigned int> tempSettings;
+        string line;
+        unsigned int settingValue, itemsCount = 0;
+        while (true) {
+            if (!fInput::getFileLine(saveF, line)) break;
+            string::size_type commaP = line.find(',');
+            if (commaP == string::npos) return false;
+            string setting = line.substr(0, commaP);
+            if (settings.find(setting) == settings.end()) return false;
+            if (tempSettings.find(setting) != tempSettings.end()) return false;
+            if (!fInput::isUInteger(line.substr(commaP + 1), settingValue) || settingValue > 1) return false;
+            try {
+                tempSettings[setting] = settingValue;
+            } catch (const bad_alloc&) {
+                return false;
+            }
+            itemsCount++;
+        }
+        if (settings.size() != itemsCount) return false;
+        settings = move(tempSettings);
+        return true;
+    }
+
+    System(const System&) = delete;
+    System& operator=(const System&) = delete;
+
     public:
 
     // Meyer's singleton
@@ -776,14 +847,16 @@ class System {
     ~System() {
         cout<< "\n\tSystem deletion initiated."
             << "\n\t==========================\n";
-        // Clean up all lists in vault
-        for (auto& pair : vault) delete pair.second; // Lists' destructors run
+        // Saving settings and vault + Deleting lists
+        if (!settingsSaver()) cout << "\tSaving settings failed.\n"; // Overwrites settings file to repair tampering or corruption
+        if (settings["Auto save"] != 0) cout << "\tAuto save " << (vaultSaver(true) ? "complete" : "failed") << ".\n\n";
+        for (auto& pair : vault) delete pair.second;
     }
 
     void about() const {
         cout<< "\n"
             << "\t========================================================\n"
-            << "\t            Mega Linked List Manager v1.6.0\n"
+            << "\t            Mega Linked List Manager v1.7.0\n"
             << "\t          Copyright (C) 2026 M. Reza Saberi J.\n"
             << "\tThis application is free software, licensed under GPLv3.\n"
             << "\t       GitLab, Codeberg and GitHub: RezaFrequency\n"
@@ -811,16 +884,15 @@ class System {
         List* newList = nullptr;
         try {
             newList = new List(input, systemCall);
-        } catch (const input_error&) {
-            throw;
+            vault.emplace(newList->getName(), newList);
         } catch (const initializer_error&) {
             cout << "User initialization failed. Can't create list.\n";
             return false;
         } catch (const bad_alloc&) {
+            delete newList;
             cout << "Memory allocation failed. Can't create list.\n";
             return false;
         }
-        vault.emplace(newList->getName(), newList);
         return true;
     }
 
@@ -876,9 +948,14 @@ class System {
         list.changeName(input);
         // Updating vault
         auto it = vault.find(oldName);
-        List* temp = it->second;
+        try {
+            vault[input] = it->second;
+        } catch (const bad_alloc&) {
+            list.changeName(oldName);
+            cout << "Failed to change list name.\n";
+            return;
+        }
         vault.erase(it);
-        vault[input] = temp;
         cout << "Name changed to \"" << input << "\".\n";
     }
 
@@ -895,7 +972,7 @@ class System {
             << "\t1. Send all nodes\n"
             << "\t2. Send all nodes with a value\n\n";
         unsigned int menuNumber = fInput::getUInt(false, "Enter corresponding number:\n", 2);
-        double sendValue = 0.0;
+        double sendValue = 0;
         if (menuNumber == 2) sendValue = fInput::getValue("Enter the value to send:\n");
         // Sending nodes
         if (!currentList->sendNodes(*currentListSecond, menuNumber == 1, sendValue)) {
@@ -976,17 +1053,17 @@ class System {
         fail: cout << "Duplicate operation failed.\n";
     }
 
-    bool vaultSaver() {
+    // Saves lists to CSV file
+    bool vaultSaver(bool systemCall = false) const {
         const string savecsv = "MLLM_vault.csv", savetmp = "MLLM_vault.tmp";
         error_code ec;
         auto badSave = [&](bool fs = false) {
-            if (fs) cout << ec.message() << ". ";
             filesystem::remove(savetmp, ec);
-            cout << "Save operation failed.\n";
+            if (!systemCall) cout << (fs ? ec.message() + ". " : "") << "Save operation failed.\n";
             return false;
         };
         // Previous save file protection
-        if (filesystem::exists(savecsv, ec)) {
+        if (!systemCall && filesystem::exists(savecsv, ec)) {
             if (ec) return badSave(true);
             ifstream saveF(savecsv);
             if (saveF.is_open()) {
@@ -994,8 +1071,10 @@ class System {
                     cout << "Save operation cancelled.\n";
                     return true;
                 }
-            } else if (fInput::getYesNo("Opening existing save file failed. Do you want to continue overwriting existing save file?: (y/n)\n") == "n") { 
-                return badSave();
+            } else {
+                if (fInput::getYesNo("Opening existing save file failed. Do you want to continue overwriting existing save file?: (y/n)\n") == "n") {
+                    return badSave();
+                }
             }
         }
         // Saving to temporary file
@@ -1007,7 +1086,7 @@ class System {
             list->printStream(tempF);
             tempF << endl;
             if (tempF.fail()) {
-                if (fInput::getYesNo("Write operation failed. Do you want to save partial data?: (y/n)\n") == "n") {
+                if (systemCall || fInput::getYesNo("Write operation failed. Do you want to save partial data?: (y/n)\n") == "n") {
                     tempF.close();
                     return badSave();
                 }
@@ -1018,20 +1097,21 @@ class System {
         }
         tempF.close();
         if (tempF.fail() && !saveError) {
-            if (fInput::getYesNo("Closing temporary save file failed. Do you want to save partial data?: (y/n)\n") == "n") return badSave();
+            if (systemCall || fInput::getYesNo("Closing temporary save file failed. Do you want to save partial data?: (y/n)\n") == "n") return badSave();
             cout << "Partial data will be saved. Save file may be incomplete or corrupt.\n";
             saveError = true;
         }
         // Setting temporary file as save file
         filesystem::rename(savetmp, savecsv, ec);
         if (ec) return badSave(true);
-        cout << "Save operation " << (saveError ? "with partial data " : "") << "complete.\n";
+        if (!systemCall) cout << "Save operation " << (saveError ? "with partial data " : "") << "complete.\n";
         return !saveError;
     }
 
-    bool vaultLoader() {
+    // Loads lists from CSV file
+    bool vaultLoader(bool systemCall = false) {
         // Current lists protection
-        if (!vault.empty() && fInput::getYesNo("Loading will overwrite current lists. Do you want to continue?: (y/n)\n") == "n") {
+        if (!systemCall && !vault.empty() && fInput::getYesNo("Loading will overwrite current lists. Do you want to continue?: (y/n)\n") == "n") {
             cout << "Load operation cancelled.\n";
             return true;
         }
@@ -1039,25 +1119,30 @@ class System {
         const string savecsv = "MLLM_vault.csv";
         error_code ec;
         auto badLoad = [&](bool fs = false) {
-            cout << (fs ? ec.message() : "Can't open save file") << ". Load operation failed.\n";
+            if (!systemCall) cout << (fs ? ec.message() : "Can't open save file") << ". Load operation failed.\n";
             return false;
         };
         if (!filesystem::exists(savecsv, ec)) {
             if (ec) return badLoad(true);
-            cout << "No save file found. Load operation complete.\n";
+            if (!systemCall) cout << "No save file found. Load operation complete.\n";
             return true;
         }
         ifstream saveF(savecsv);
         if (!saveF.is_open()) return badLoad();
         if (filesystem::file_size(savecsv, ec) == 0) {
             if (ec) return badLoad(true);
-            cout << "Save file is empty. Load operation complete.\n";
+            if (!systemCall) cout << "Save file is empty. Load operation complete.\n";
             return true;
         }
-        // Loading to temporary vault
+        // Loading to temporary vault with error logging
         map<string, List*> tempVault;
         string line;
-        unsigned int badLineE = 0, duplicateE = 0, badAllocE = 0; // Logging errors
+        unsigned int badLineE = 0, duplicateE = 0, badAllocE = 0;
+        bool eOverflow = false;
+        auto eIncrement = [&eOverflow](unsigned int& e) {
+            if (e < numeric_limits<unsigned int>::max()) e++;
+            else eOverflow = true;
+        };
         while (true) {
             // Getting line
             try {
@@ -1066,19 +1151,20 @@ class System {
                 for (auto& pair : tempVault) delete pair.second;
                 throw;
             }
-            if (!fInput::cleanString(line)) { badLineE++; continue; }
+            if (!fInput::cleanString(line)) { eIncrement(badLineE); continue; }
             // Empty list creation
             string::size_type commaP = line.find(',');
             string name = (commaP == string::npos) ? line : line.substr(0, commaP);
-            if (!fInput::cleanString(name)) { badLineE++; continue; }
-            if (tempVault.find(name) != tempVault.end()) { duplicateE++; continue; }
+            if (!fInput::cleanString(name)) { eIncrement(badLineE); continue; }
+            if (tempVault.find(name) != tempVault.end()) { eIncrement(duplicateE); continue; }
             List* newList = nullptr;
             try {
                 newList = new List(name, true);
+                tempVault[name] = newList;
             } catch (const bad_alloc&) {
-                badAllocE++; continue;
+                delete newList;
+                eIncrement(badAllocE); continue;
             }
-            tempVault[name] = newList;
             if (commaP == string::npos) continue;
             // Loading list nodes
             line.erase(0, commaP + 1);
@@ -1086,39 +1172,59 @@ class System {
             for (string::size_type valueP = 0; (commaP = line.find(',', valueP)) != string::npos; valueP = commaP + 1) {
                 string token = line.substr(valueP, commaP - valueP);
                 double value;
-                if (!fInput::cleanString(token) || !fInput::isNumber(token, value)) {
-                    badLineE++;
-                    delete newList;
-                    tempVault.erase(name);
-                    break;
-                }
-                if (!newList->insertNode(false, true, true, value)) {
-                    badAllocE++;
-                    delete newList;
-                    tempVault.erase(name);
-                    break;
-                }
+                if (!fInput::cleanString(token) || !fInput::isNumber(token, value)) { eIncrement(badLineE); goto e; }
+                if (!newList->insertNode(false, true, true, value)) { eIncrement(badAllocE); goto e; }
+                continue; e:
+                delete newList;
+                tempVault.erase(name);
+                break;
             }
         }
         // Setting temporary vault as vault
-        auto updateVault = [&](bool partial) {
+        auto updateVault = [&](bool full) {
             for (auto& pair : vault) delete pair.second;
             vault.clear();
-            vault = tempVault;
-            cout << "Load operation " << (partial ? "with partial data " : "") << "complete.\n";
-            return !partial;
+            vault = move(tempVault);
+            if (!systemCall) cout << "Load operation " << (full ? "" : "with partial data ") << "complete.\n";
+            return full;
         };
         if (badLineE != 0 || duplicateE != 0 || badAllocE != 0) {
-            cout << "Encountered following issues during load operation:\n";
-            if (badLineE != 0) cout << "\t" << badLineE << " line" << (badLineE != 1 ? "s": "") << " in save file with invalid format (line skipped)\n";
-            if (duplicateE != 0) cout << "\t" << duplicateE << " duplicate list name" << (duplicateE != 1 ? "s": "") << " (list skipped)\n";
-            if (badAllocE != 0) cout << "\t" << badAllocE << " memory allocation error" << (badAllocE != 1 ? "s": "") << " (list skipped)\n";
-            if (fInput::getYesNo("Do you want to load partial data?: (y/n)\n") == "y") return updateVault(true);
+            if (systemCall) {
+                for (auto& pair : tempVault) delete pair.second;
+                return false;
+            }
+            cout << "\nEncountered issues during load operation:\n";
+            if (badLineE != 0) cout << "\t" << (eOverflow && badLineE == numeric_limits<unsigned int>::max() ? "Over " : "") << badLineE << " line" << (badLineE != 1 ? "s" : "") << " in save file with invalid format (line" << (badLineE != 1 ? "s" : "") << " skipped)\n";
+            if (duplicateE != 0) cout << "\t" << (eOverflow && duplicateE == numeric_limits<unsigned int>::max() ? "Over " : "") << duplicateE << " duplicate list name" << (duplicateE != 1 ? "s" : "") << " (first occurrence kept, later duplicates skipped)\n";
+            if (badAllocE != 0) cout << "\t" << (eOverflow && badAllocE == numeric_limits<unsigned int>::max() ? "Over " : "") << badAllocE << " list/node memory allocation error" << (badAllocE != 1 ? "s (lists" : " (list") << " skipped)\n";
+            if (fInput::getYesNo("\nDo you want to load partial data?: (y/n)\n") == "y") return updateVault(false);
             for (auto& pair : tempVault) delete pair.second;
             cout << "Load operation with partial data cancelled.\n";
             return false;
         }
-        return updateVault(false);
+        return updateVault(true);
+    }
+
+    // Prints current settings to Operator::settingsMenu()
+    unsigned int settingsPrinter() const {
+        unsigned int i = 0;
+        for (const auto& [settingName, settingValue] : settings) {
+            cout << '\t' << ++i << ". " << settingName << ": " << (settingValue == 1 ? "On" : "Off") << '\n';
+        }
+        return i;
+    }
+
+    // Utilized by Operator::settingsMenu()
+    bool settingsChanger(const unsigned int& ordinal) {
+        unsigned int i = 0;
+        for (auto& [settingName, settingValue] : settings) {
+            if (++i != ordinal) continue;
+            settingValue = 1 - settingValue;
+            if (settingsSaver()) return true;
+            settingValue = 1 - settingValue;
+            return false;
+        }
+        return false;
     }
 
 };
@@ -1128,22 +1234,13 @@ class System {
 class Operator {
 
     System& system;
-
     unsigned int menuNumber;
-    bool op;
+    bool op = true;
 
-    Operator() : system(System::getInstance()) {
-        cout<< "\n\n\t=== Mega Linked List Manager ===\n"
-            << "\t  === By M. Reza Saberi J. ===\n\n"
-            << "\t            Welcome\n";
-    }
+    Operator() : system(System::getInstance()) {}
 
-    Operator(const Operator&) = delete;
-    Operator& operator=(const Operator&) = delete;
-
-    // Performs varius operations on lists
+    // Calls various operations of lists
     void listMenu(List& list) {
-        op = true;
         while (op) {
             cout<< "\n\t\t== View and Modify \"" << list.getName() << "\" ==\n\n"
                 << "What do you wish to do?\n\n"
@@ -1195,6 +1292,24 @@ class Operator {
             }
         }
     }
+
+    // Operates System settings-change functionality
+    void settingsMenu() {
+        while (true) {
+            cout<< "\n\t\t== System Settings ==\n\n"
+                << "Which setting do you wish to change?\n\n";
+            menuNumber = fInput::getUInt(true, "\t0. Go Back\n\nEnter corresponding number:\n", system.settingsPrinter());
+            if (menuNumber == 0) break;
+            if (system.settingsChanger(menuNumber)) {
+                cout << "Setting changed.\n";
+            } else {
+                cout << "Setting change failed.\n";
+            }
+        }
+    }
+
+    Operator(const Operator&) = delete;
+    Operator& operator=(const Operator&) = delete;
     
     public:
     
@@ -1206,7 +1321,6 @@ class Operator {
     ~Operator() {}
 
     void mainMenu() {
-        op = true;
         while (op) {
             cout<< "\n\t\t== Main Menu ==\n\n"
                 << "What do you wish to do?\n\n"
@@ -1219,9 +1333,10 @@ class Operator {
                 << "\t 7. Send nodes from a list to another\n"
                 << "\t 8. Save lists to save file\n"
                 << "\t 9. Load lists from save file\n"
-                << "\t10. About\n"
+                << "\t10. Settings\n"
+                << "\t11. About\n"
                 << "\t 0. Exit application\n\n";
-            menuNumber = fInput::getUInt(true, "Enter corresponding number:\n", 10);
+            menuNumber = fInput::getUInt(true, "Enter corresponding number:\n", 11);
             switch (menuNumber) {
                 case 1: system.listCreator(); break;
                 case 2: system.listsPrinter(); break;
@@ -1236,7 +1351,8 @@ class Operator {
                 case 7: system.nodeSender(); break;
                 case 8: system.vaultSaver(); break;
                 case 9: system.vaultLoader(); break;
-                case 10: system.about(); break;
+                case 10: settingsMenu(); break;
+                case 11: system.about(); break;
                 case 0:
                 default: if (fInput::getYesNo("Are you sure you want to exit Mega Linked List Manager?: (y/n)\n") == "y") op = false;
             }
@@ -1250,10 +1366,10 @@ int main() {
     try {
         Operator::getInstance().mainMenu();
     } catch (const input_error&) {
-        cout << "Input error detected. Exiting program." << endl;
+        cout << "Input error detected. Exiting application." << endl;
         return -1;
     } catch (const exception& e) {
-        cout << e.what() << " error detected. Can't start program." << endl;
+        cout << e.what() << " error detected. Exiting application." << endl;
         return -1;
     }
     return 0;

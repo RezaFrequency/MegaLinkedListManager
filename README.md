@@ -39,8 +39,8 @@ This project was engineered with a focus on stability, modularity, and explicit 
 
 ### 2. Memory Management
 - Resource Lifecycle: Manual memory allocations and deallocations follow RAII principles. Memory allocated for nodes and lists is freed upon deletion.
-- Exception Safety: System monitors for custom and std exceptions during node and list creation, and provides mechanisms to prevent memory leaks and handle the situation.
-- Failure‑Driven Reversion: Multi‑step operations (e.g., list creation, merging, duplication) are designed to either complete fully or revert completely. No partial modifications persist after failure.
+- Exception Safety: System monitors for custom and std exceptions during node and list creation, and map insertions, and provides mechanisms to prevent memory leaks and failures.
+- Failure‑Driven Reversion: Multi‑step operations (e.g., list creation, renaming, merging, duplication) are designed to either complete fully or revert completely. No partial modifications persist after failure.
 - Copy Control: Copy constructors and assignment operators are explicitly deleted to prevent shallow copy and double-free issues.
 
 ### 3. Input Validation
@@ -75,6 +75,7 @@ The following points highlight a selection of notable implementation details:
 - Atomic Loading: Data is first loaded to a temporary container. The vault will be updated only after save file successful parsing and user confirmation, keeping the existing state untouched on failure or cancellation.
 - Fault‑Tolerant Loading: As well as missing/empty/unreadable save file handling, the loader subsystem detects invalid formatting, duplicate list names and memory allocation errors, and reports encountered issues with exact counts for each category. Then offers the user the choice to load or discard the valid portion of the data.
 - Overwrite Protection: User confirmation is required to overwrite existing save file when saving, and existing lists when loading.
+- System Settings: User preferences (e.g., Auto Save, Auto Load) are stored in the settings file (`MLLM_settings.csv`) and applied automatically, enabling automatic save and load operations.
 
 ### 7. Other Applied Principles
 - Member Access Control: Strict encapsulation through private data members and public interface methods.
