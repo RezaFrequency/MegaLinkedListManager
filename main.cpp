@@ -28,7 +28,7 @@
 *   Minimal use of temporary containers. Watch their flow.
 */
 
-// v1.7.0.2
+// v1.7.1
 
 #include <iostream>
 #include <iomanip>
@@ -356,7 +356,13 @@ class List {
             return 0;
         }
         double sum = 0;
-        for (const node* ptr = head; ptr; ptr = ptr->link) sum += ptr->info;
+        for (const node* ptr = head; ptr; ptr = ptr->link) {
+            sum += ptr->info;
+            if (!std::isfinite(sum)) {
+                if (showMessage) cout << "Couldn't calculate nodes sum.\n";
+                return numeric_limits<double>::infinity();
+            }
+        }
         if (showMessage) cout << setprecision(numeric_limits<double>::digits10) << (nodesCount == 1 ? "The sole node's value" : "Sum of nodes' values") << " is " << sum << ".\n";
         return sum;
     }
@@ -366,7 +372,12 @@ class List {
             cout << "List \"" << name << "\" is empty.\n";
             return;
         }
-        cout << setprecision(numeric_limits<double>::digits10) << (nodesCount == 1 ? "The sole node's value" : "Average of nodes' values") << " is " << getSum() / nodesCount << ".\n";
+        double sum = getSum();
+        if (sum == numeric_limits<double>::infinity()) {
+            cout << "Couldn't calculate nodes average.\n";
+            return;
+        }
+        cout << setprecision(numeric_limits<double>::digits10) << (nodesCount == 1 ? "The sole node's value" : "Average of nodes' values") << " is " << sum / nodesCount << ".\n";
     }
 
     void printSortedStatus() const {
@@ -501,9 +512,8 @@ class List {
                 if (isSorted) isSorted = (loc->info <= loc->link->info && loc->link->info <= loc->link->link->info);
                 cout << "Node inserted after node " << locIndex << ".\n";
             } else if (locIndex == nodesCount) {
-                value = tail->info;
+                if (isSorted) isSorted = (tail->info <= newNode->info);
                 tail = tail->link = newNode;
-                if (isSorted) isSorted = (value <= tail->info);
                 if (!systemAppend) cout << "Node inserted at end.\n";
             } else {
                 newNode->link = head;
@@ -714,8 +724,8 @@ class System {
 
     // Multi-state Settings
     map<string, unsigned int> settings = {
-        {"Auto save", 0},
-        {"Auto load", 0}
+        {"Auto Save", 0},
+        {"Auto Load", 0}
     };
 
     List *currentList = nullptr, *currentListSecond = nullptr;
@@ -730,7 +740,7 @@ class System {
             cout << "\nLoading settings failed.\n";
             return;
         }
-        if (settings["Auto load"] != 0) cout << "\nAuto load " << (vaultLoader(true) ? "complete" : "failed") << ".\n";
+        if (settings["Auto Load"] != 0) cout << "\nAuto load " << (vaultLoader(true) ? "complete" : "failed") << ".\n";
     }
 
     // Selects a list to operate on
@@ -849,14 +859,14 @@ class System {
             << "\n\t==========================\n";
         // Saving settings and vault + Deleting lists
         if (!settingsSaver()) cout << "\tSaving settings failed.\n"; // Overwrites settings file to repair tampering or corruption
-        if (settings["Auto save"] != 0) cout << "\tAuto save " << (vaultSaver(true) ? "complete" : "failed") << ".\n\n";
+        if (settings["Auto Save"] != 0) cout << "\tAuto save " << (vaultSaver(true) ? "complete" : "failed") << ".\n\n";
         for (auto& pair : vault) delete pair.second;
     }
 
     void about() const {
         cout<< "\n"
             << "\t========================================================\n"
-            << "\t            Mega Linked List Manager v1.7.0\n"
+            << "\t            Mega Linked List Manager v1.7.1\n"
             << "\t          Copyright (C) 2026 M. Reza Saberi J.\n"
             << "\tThis application is free software, licensed under GPLv3.\n"
             << "\t       GitLab, Codeberg and GitHub: RezaFrequency\n"
@@ -1264,7 +1274,7 @@ class Operator {
                 << "\t18. Delete node at location\n"
                 << "\t19. Delete nodes with value\n"
                 << "\t20. Reset list\n"
-                << "\t 0. Go Back\n\n";
+                << "\t 0. Go back\n\n";
             menuNumber = fInput::getUInt(true, "Enter corresponding number:\n", 20);
             switch (menuNumber) {
                 case 1: list.getName(true); break;
@@ -1291,6 +1301,7 @@ class Operator {
                 default: op = false;
             }
         }
+        op = true;
     }
 
     // Operates System settings-change functionality
@@ -1298,7 +1309,7 @@ class Operator {
         while (true) {
             cout<< "\n\t\t== System Settings ==\n\n"
                 << "Which setting do you wish to change?\n\n";
-            menuNumber = fInput::getUInt(true, "\t0. Go Back\n\nEnter corresponding number:\n", system.settingsPrinter());
+            menuNumber = fInput::getUInt(true, "\t0. Go back\n\nEnter corresponding number:\n", system.settingsPrinter());
             if (menuNumber == 0) break;
             if (system.settingsChanger(menuNumber)) {
                 cout << "Setting changed.\n";
@@ -1340,11 +1351,7 @@ class Operator {
             switch (menuNumber) {
                 case 1: system.listCreator(); break;
                 case 2: system.listsPrinter(); break;
-                case 3:
-                    if (List* selectedList = system.listPasser(); selectedList) {
-                        listMenu(*selectedList);
-                        op = true;
-                    } break;
+                case 3: if (List* passedList = system.listPasser(); passedList) listMenu(*passedList); break;
                 case 4: system.listDeleter(); break;
                 case 5: system.listMerger(); break;
                 case 6: system.listDuplicator(); break;
