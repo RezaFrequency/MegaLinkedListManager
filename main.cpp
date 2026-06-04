@@ -28,7 +28,7 @@
 *   Temporary containers are minimally used. Watch their flow.
 */
 
-// v1.8.0.3
+// v1.8.1
 
 #include <iostream>
 #include <iomanip>
@@ -404,7 +404,7 @@ class List {
                 seen = true;
             }
         }
-        cout << endl;
+        cout << ".\n";
     }
 
     void printSortedStatus() const {
@@ -840,7 +840,7 @@ class System {
     void about() const {
         cout<< "\n"
             << "\t========================================================\n"
-            << "\t            Mega Linked List Manager v1.8.0\n"
+            << "\t            Mega Linked List Manager v1.8.1\n"
             << "\t          Copyright (C) 2026 M. Reza Saberi J.\n"
             << "\tThis application is free software, licensed under GPLv3.\n"
             << "\t       GitLab, Codeberg and GitHub: RezaFrequency\n"
@@ -1349,7 +1349,7 @@ class Operator {
         while (true) {
             cout<< "\n\t\t== Main Menu ==\n\n"
                 << "What do you wish to do?\n\n"
-                << "\t 1. Create a List\n"
+                << "\t 1. Create a list\n"
                 << "\t 2. View current lists\n"
                 << "\t 3. View and modify a list\n"
                 << "\t 4. Delete a list\n"
