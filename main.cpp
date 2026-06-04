@@ -1,34 +1,34 @@
 /*
 *   Mega Linked List Manager - Advanced Linked List Management System By M. Reza Saberi J.
 *   Copyright (C) 2026 M. Reza Saberi J.
-
-    This program is free software: you can redistribute it and/or modify
-    it under the terms of the GNU General Public License version 3, as
-    published by the Free Software Foundation.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License
-    along with this program. If not, see <https://www.gnu.org/licenses/gpl-3.0.html>.
-*/
-
-/*      == README ==
 *
-*   This is Mega Linked List Manager. An advanced linked list management system.
-*   MLLM provides the ability of creating linked lists and performing various operations on them.
-*   And utilizes a modular architecture to separate concerns.
-*   All of this code is written by me, with little help and little idea about common implementations, as a challenge.
-*   Functions and variables names, and cout commands are self-explanatory, so I'm not providing further comments.
-*   Also, I'm providing minimum duplicate comments on similar things. All to reduce clutter.
-*   This code is on C++17.
-*   Standard library functions usage (e.g. stoi) is minimal to none. It's replaced by fInput class, also for academic purposes.
-*   Minimal use of temporary containers. Watch their flow.
+*   This program is free software: you can redistribute it and/or modify
+*   it under the terms of the GNU General Public License version 3, as
+*   published by the Free Software Foundation.
+*
+*   This program is distributed in the hope that it will be useful,
+*   but WITHOUT ANY WARRANTY; without even the implied warranty of
+*   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+*   GNU General Public License for more details.
+*
+*   You should have received a copy of the GNU General Public License
+*   along with this program. If not, see <https://www.gnu.org/licenses/gpl-3.0.html>.
 */
 
-// v1.7.1
+/*
+*   == README ==
+*   This is Mega Linked List Manager, an advanced linked list management system.
+*   It demonstrates the implementation of a custom linked list data structure from the ground up.
+*   MLLM provides the ability to create linked lists and perform various operations on them.
+*   And utilizes a modular architecture to separate concerns.
+*   The codebase is written by me, with little help and little prior knowledge of common implementations, as a challenge.
+*   Function and variable names, and output messages are self-explanatory, so no redundant comments are provided.
+*   Also, duplicate comments on similar matters are kept to a minimum. All to reduce clutter.
+*   Standard library functions (e.g. stoi) are used minimally, if at all. The functionality is replaced by fInput class.
+*   Temporary containers are minimally used. Watch their flow.
+*/
+
+// v1.8.0.3
 
 #include <iostream>
 #include <iomanip>
@@ -88,8 +88,7 @@ class fInput {
 
     // Validates input (only unsigned integer)
     static bool isUInteger(const string& s, unsigned int& result) {
-        if (s.empty()) return false;
-        if (s.size() > 1 && s[0] == '0') return false;
+        if (s.empty() || (s.size() > 1 && s[0] == '0')) return false;
         unsigned int temp = 0;
         for (string::size_type i = 0; i < s.size(); i++) {
             if (!isdigit(static_cast<unsigned char>(s[i]))) return false;
@@ -190,7 +189,7 @@ class fInput {
 
 };
 
-// FFVD: Abstract class [class baseList {};] for implementation of different types of linked lists
+// FFVD: Abstract baseList class for implementation of different types of linked lists
 
 // Linked list data structure implementation.
 // Performs single-list operations.
@@ -201,6 +200,7 @@ class List {
         node* link;
     };
 
+    // Attributes
     string name;
     node* head = nullptr; // Pointer to first node
     node* tail = nullptr; // Pointer to last node
@@ -214,8 +214,7 @@ class List {
     // Utilized by List constructor
     bool initializeList() {
         // Getting initial nodes count
-        unsigned int targetNodesCount;
-        get_target: targetNodesCount = fInput::getUInt(false, "How many nodes do you want this list to have?:\n");
+        get_target: unsigned int targetNodesCount = fInput::getUInt(false, "How many nodes do you want this list to have?:\n");
         if (targetNodesCount > 22 && fInput::getYesNo("Are you sure you want to initialize " + to_string(targetNodesCount) + " nodes?: (y/n)\n") == "n") goto get_target;
         // Head node creation
         value = fInput::getValue("Enter value for node 1:\n");
@@ -252,7 +251,7 @@ class List {
         return true;
     }
 
-    // Copy through System::[listDuplicator(), nodeSender()]
+    // Copy through ListUtilities::[listDuplicator(), nodeSender()]
     List(const List&) = delete;
     List& operator=(const List&) = delete;
 
@@ -260,13 +259,13 @@ class List {
 
     List(string nameInput, bool systemCall = false) : name(nameInput) {
         if (systemCall) return;
+        if (fInput::getYesNo("Do you want to initialize the list?: (y/n)\n") == "n") {
+            cout << "Empty List \"" << name << "\" created.\n";
+            return;
+        }
         try {
-            if (fInput::getYesNo("Do you want to initialize the list?: (y/n)\n") == "y") {
-                if (!initializeList()) throw initializer_error();
-            } else {
-                cout << "Empty List \"" << name << "\" created.\n";
-            }
-        } catch (const exception&) { // Catches input_error and initializer_error
+            if (!initializeList()) throw initializer_error();
+        } catch (const exception&) { // Also catches input_error
             resetList(true);
             throw;
         }
@@ -276,7 +275,7 @@ class List {
         resetList(true);
     }
 
-    // Utilized by List constructor for initializer error recovery, List destructor and List::sendNodes()
+    // Utilized by List constructor for initializer error recovery, List destructor and List::sendNodesTo()
     void resetList(bool systemCall = false) {
         if (!systemCall && fInput::getYesNo("Are you sure you want to reset list \"" + name + "\"?: (y/n)\n") == "n") {
             cout << "Resetting cancelled.\n";
@@ -294,8 +293,8 @@ class List {
         if (!systemCall) cout << "List \"" << name << "\" got reset.\n";
     }
 
-    string getName(bool showMessage = false) const {
-        if (showMessage) cout << "This list's name is \"" << name << "\".\n";
+    string getName(bool print = false) const {
+        if (print) cout << "This list's name is \"" << name << "\".\n";
         return name;
     }
 
@@ -327,9 +326,8 @@ class List {
         cout<< "\nNodes' details of list \"" << name << "\":\n\n"
             << setprecision(numeric_limits<double>::digits10);
         unsigned int i = 1;
-        for (const node* ptr = head; ptr; ptr = ptr->link, i++) {
+        for (const node* ptr = head; ptr; ptr = ptr->link, i++)
             cout << "Node " << i << " --> Address: " << ptr << " --> Value: " << ptr->info << endl; // Shows address to demonstrate DS
-        }
         cout << endl;
     }
 
@@ -339,8 +337,8 @@ class List {
         for (const node* ptr = head; ptr; ptr = ptr->link) out << ',' << ptr->info;
     }
 
-    unsigned int getNodesCount(bool showMessage = false) const {
-        if (showMessage) {
+    unsigned int getNodesCount(bool print = false) const {
+        if (print) {
             switch (nodesCount) {
                 case 0: cout << "List \"" << name << "\" is empty.\n"; break;
                 case 1: cout << "List \"" << name << "\" has 1 node.\n"; break;
@@ -350,8 +348,8 @@ class List {
         return nodesCount;
     }
 
-    double getSum(bool showMessage = false) const {
-        if (showMessage && !head) {
+    double getSum(bool print = false) const {
+        if (print && !head) {
             cout << "List \"" << name << "\" is empty.\n";
             return 0;
         }
@@ -359,11 +357,11 @@ class List {
         for (const node* ptr = head; ptr; ptr = ptr->link) {
             sum += ptr->info;
             if (!std::isfinite(sum)) {
-                if (showMessage) cout << "Couldn't calculate nodes sum.\n";
+                if (print) cout << "Couldn't calculate nodes sum.\n";
                 return numeric_limits<double>::infinity();
             }
         }
-        if (showMessage) cout << setprecision(numeric_limits<double>::digits10) << (nodesCount == 1 ? "The sole node's value" : "Sum of nodes' values") << " is " << sum << ".\n";
+        if (print) cout << setprecision(numeric_limits<double>::digits10) << (nodesCount == 1 ? "The sole node's value" : "Sum of nodes' values") << " is " << sum << ".\n";
         return sum;
     }
 
@@ -372,7 +370,7 @@ class List {
             cout << "List \"" << name << "\" is empty.\n";
             return;
         }
-        double sum = getSum();
+        const double sum = getSum();
         if (sum == numeric_limits<double>::infinity()) {
             cout << "Couldn't calculate nodes average.\n";
             return;
@@ -380,22 +378,50 @@ class List {
         cout << setprecision(numeric_limits<double>::digits10) << (nodesCount == 1 ? "The sole node's value" : "Average of nodes' values") << " is " << sum / nodesCount << ".\n";
     }
 
+    // Prints highest and lowest node value
+    void printExtremeValue(bool highest) const {
+        if (!head) {
+            cout << "List \"" << name << "\" is empty.\n";
+            return;
+        }
+        double extreme = head->info;
+        unsigned int i = 0;
+        for (const node* ptr = head; ptr; ptr = ptr->link) {
+            if (ptr->info == extreme)
+                i++;
+            else if (bool updateExtreme = highest ? (ptr->info > extreme) : (ptr->info < extreme); updateExtreme) {
+                extreme = ptr->info;
+                i = 1;
+            }
+        }
+        cout<< setprecision(numeric_limits<double>::digits10) << (highest ? "Highest" : "Lowest") << " value is " << extreme << ". Number"
+            << (i == 1 ? " of the sole node" : "s of the " + to_string(i) + " nodes") << " containing this value: ";
+        bool seen = false;
+        i = 1;
+        for (const node* ptr = head; ptr; ptr = ptr->link, i++) {
+            if (ptr->info == extreme) {
+                cout << (seen ? ", " : "") << i;
+                seen = true;
+            }
+        }
+        cout << endl;
+    }
+
     void printSortedStatus() const {
         cout << "List \"" << name << "\" is " << (isSorted ? "" : "not ") << "sorted.\n";
     }
 
-    // Utilized by System::listNameChanger()
-    void changeName(const string& newName) {
+    // Utilized by System::listRenamer()
+    void renameList(const string& newName) {
         name = newName;
     }
 
-    void searchList() {
+    void searchList() const {
         if (!head) {
             cout << "List is empty.\n";
             return;
         }
-        value = fInput::getValue("Enter the value you're searching for:\n");
-        cout << "Starting search..." << endl;
+        const double value = fInput::getValue("Enter the value you're searching for:\n");
         const node* ptr = head;
         unsigned int i = 1;
         bool found = false;
@@ -407,15 +433,13 @@ class List {
             for (; ptr->link && ptr->info < value; ptr = ptr->link, i++);
             for (; ptr && ptr->info == value; ptr = ptr->link, i++) printResult();
         } else {
-            for (; ptr; ptr = ptr->link, i++) {
-                if (ptr->info == value) printResult();
-            }
+            for (; ptr; ptr = ptr->link, i++) if (ptr->info == value) printResult();
         }
         if (!found) cout << "Value not found.\n";
     }
 
     // Advanced Bubble Sort, optimized for improved best-case and average-case performance.
-    // Also, utilized by System::listMerger.
+    // Also, utilized by ListUtilities::listMerger.
     // FFVD: Optimized bottom‑up Merge Sort or other O(nlogn) sort --- Intelligent sort
     void sortList(bool systemCall = false) {
         if (isSorted) {
@@ -467,10 +491,6 @@ class List {
             cout << "List is empty.\n";
             return;
         }
-        if (!head->link) {
-            cout << "List got reversed.\n";
-            return;
-        }
         node *prev = nullptr, *current = head, *next = head->link; // Helper pointers
         // anomaly: A logical value which indicates if any out-of-order value exists in the list.
         // Utilized as a part of optimized sorted status tracking code, in List::[reverseList(), updateNode(), deleteNodeAtLocation(), deleteNodesWithValue()]
@@ -487,7 +507,7 @@ class List {
     }
 
     // Inserts a node at beginning, at end, and after an existing node, and reports back node creation failure.
-    // Also, utilized by System::vaultLoader and List::sendNodes() of other lists to append nodes
+    // Also, utilized by System::vaultLoader and List::sendNodesTo() of other lists to append nodes
     bool insertNode(bool atBeginning = false, bool atEnd = false, bool systemAppend = false, const double& appendValue = 0.0) {
         if ((atBeginning && atEnd) || (!atEnd && systemAppend)) {
             cout << "Invalid passed parameters.\n";
@@ -563,7 +583,7 @@ class List {
         }
         // Setting index and new value
         printList();
-        unsigned int locIndex = fInput::getUInt(false, "Enter the node number to change its value:\n", nodesCount);
+        const unsigned int locIndex = fInput::getUInt(false, "Enter the node number to change its value:\n", nodesCount);
         value = fInput::getValue("Enter new value:\n");
         // Updating + Sorted status tracking
         node* loc = head;
@@ -579,11 +599,7 @@ class List {
         loc->info = value;
         // Sorted status tracking
         if (isSorted) {
-            if (locIndex != 1) {
-                isSorted = ((prevValue <= loc->info) && (!loc->link || loc->info <= loc->link->info));
-            } else {
-                isSorted = (nodesCount == 1 || loc->info <= loc->link->info);
-            }
+            isSorted = locIndex == 1 ? (nodesCount == 1 || loc->info <= loc->link->info) : (prevValue <= loc->info && (!loc->link || loc->info <= loc->link->info));
         } else if (!anomaly) {
             if (locIndex != 1) anomaly = (prevValue > loc->info);
             for (; loc->link; loc = loc->link) {
@@ -595,7 +611,7 @@ class List {
         cout << "Value of node " << locIndex << " changed to " << value << ".\n";
     }
 
-    // Also, utilized by List::sendNodes() to delete appended nodes in case of node creation failure
+    // Also, utilized by List::sendNodesTo() to delete appended nodes in case of node creation failure
     void deleteNodeAtLocation(bool systemCall = false, const unsigned int& deleteIndex = 0) {
         if (systemCall && (deleteIndex == 0 || deleteIndex > nodesCount)) return;
         if (!head) {
@@ -604,15 +620,15 @@ class List {
         }
         // Setting index + Cancelling deletion
         unsigned int locIndex;
-        if (!systemCall) {
+        if (systemCall)
+            locIndex = deleteIndex;
+        else {
             printList();
             locIndex = fInput::getUInt(true, "Enter node number to delete, or 0 to cancel deletion:\n", nodesCount);
             if (locIndex == 0) {
                 cout << "Deletion cancelled.\n";
                 return;
             }
-        } else {
-            locIndex = deleteIndex;
         }
         // Deletion + Sorted status tracking
         node* ptr = head; // Pointer to the node before to-be-deleted node. Also, to track sorted status
@@ -623,12 +639,12 @@ class List {
                 ptr = ptr->link;
                 if (!isSorted && !anomaly && i != locIndex - 1) anomaly = (ptr->info > ptr->link->info);
             }
-            node* doomed = ptr->link;
+            node* const doomed = ptr->link;
             ptr->link = ptr->link->link;
             delete doomed;
             if (!ptr->link) tail = ptr;
         } else {
-            node* doomed = head;
+            node* const doomed = head;
             ptr = head = head->link;
             delete doomed;
             if (!head) tail = nullptr;
@@ -645,21 +661,21 @@ class List {
         if (!systemCall) cout << "Node deleted.\n";
     }
 
-    // Also, utilized by System::nodeSender()
+    // Also, utilized by ListUtilities::nodeSender()
     void deleteNodesWithValue(bool systemCall = false, const double& deleteValue = 0.0) {
         if (!head) {
             if (!systemCall) cout << "No nodes to delete.\n";
             return;
         }
         // Setting index + Cancelling deletion
-        if (!systemCall) {
+        if (systemCall)
+            value = deleteValue;
+        else {
             value = fInput::getValue("Enter value to delete (all nodes with this value will be deleted):\n");
             if (fInput::getYesNo("Are you sure you want to delete all nodes with value " + to_string(value) + "?: (y/n)\n") == "n") {
                 cout << "Deletion cancelled.\n";
                 return;
             }
-        } else {
-            value = deleteValue;
         }
         // Deletion of head nodes
         unsigned int deleteCount = 0;
@@ -682,7 +698,7 @@ class List {
         bool anomaly = false;
         while (ptr->link) {
             if (ptr->link->info == value) {
-                node* doomed = ptr->link;
+                node* const doomed = ptr->link;
                 ptr->link = ptr->link->link;
                 delete doomed;
                 if (!ptr->link) tail = ptr;
@@ -697,13 +713,13 @@ class List {
         if (!systemCall) cout << deleteCount << " nodes with value " << value << " found and deleted.\n";
     }
 
-    // Sends nodes to other lists. Utilized by System::[nodeSender(), listMerger(), listDuplicator()]
-    bool sendNodes(List& target, bool sendAll = true, const double& sendValue = 0.0) {
+    // Sends nodes to other lists. Utilized by ListUtilities::[nodeSender(), listMerger(), listDuplicator()]
+    bool sendNodesTo(List& target, bool sendAll = true, const double& sendValue = 0.0) const {
         unsigned int sentNodes = 0;
         for (const node* ptr = head; ptr; ptr = ptr->link) {
             if (!sendAll && ptr->info != sendValue) continue;
             if (!target.insertNode(false, true, true, ptr->info)) { // Rollback in case of node creation failure 
-                unsigned int currentNodesCount = target.getNodesCount();
+                const unsigned int currentNodesCount = target.getNodesCount();
                 for (unsigned int i = 0; i < sentNodes; i++) target.deleteNodeAtLocation(true, currentNodesCount - sentNodes + 1);
                 return false;
             }
@@ -714,22 +730,18 @@ class List {
 
 };
 
-// Manages List objects lifecycle (creation, deletion, saving, loading and storage).
-// Performs lists name change and multi-list operations.
-// Passes lists to Operator.
+// Owns List objects and manages their lifecycle and persistence.
+// Provides list selection for ListUtilities and Operator.
 class System {
 
     // Database
     map<string, List*> vault;
 
-    // Multi-state Settings
+    // Multi-state settings
     map<string, unsigned int> settings = {
         {"Auto Save", 0},
         {"Auto Load", 0}
     };
-
-    List *currentList = nullptr, *currentListSecond = nullptr;
-    string input;
 
     System() {
         cout<< "\n\n\t=== Mega Linked List Manager ===\n"
@@ -741,43 +753,6 @@ class System {
             return;
         }
         if (settings["Auto Load"] != 0) cout << "\nAuto load " << (vaultLoader(true) ? "complete" : "failed") << ".\n";
-    }
-
-    // Selects a list to operate on
-    List* selectList(const string& prompt = "Enter list name to select:\n") {
-        if (vault.empty()) {
-            cout << "No lists available. Create a list first.\n";
-            return nullptr;
-        }
-        listsPrinter();
-        map<string, List*>::iterator it;
-        cout << prompt;
-        get_name: it = vault.find(fInput::getCleanName());
-        if (it == vault.end()) {
-            cout << "Invalid input. Enter an existing list name:\n";
-            goto get_name;
-        }
-        currentList = it->second; // first: key(string) --- second: value(List*)
-        cout << "List \"" << it->first << "\" selected.\n";
-        return currentList;
-    }
-
-    // Utilized by System::[nodeSender(), listMerger()]
-    void selectListSecond(const string& prompt = "Enter another list name to select:\n") {
-        listsPrinter();
-        map<string, List*>::iterator it;
-        cout << prompt;
-        get_name: it = vault.find(fInput::getCleanName());
-        if (it == vault.end()) {
-            cout << "Invalid input. Enter an existing list name:\n";
-            goto get_name;
-        }
-        if (currentList == it->second) {
-            cout << "This list is already selected. Enter another list name:\n";
-            goto get_name;
-        }
-        currentListSecond = it->second;
-        cout << "List \"" << it->first << "\" selected.\n";
     }
 
     // Utilized by System::settingsChanger() and System destructor
@@ -853,7 +828,6 @@ class System {
         return instance;
     }
 
-    // The last object to get deleted
     ~System() {
         cout<< "\n\tSystem deletion initiated."
             << "\n\t==========================\n";
@@ -866,7 +840,7 @@ class System {
     void about() const {
         cout<< "\n"
             << "\t========================================================\n"
-            << "\t            Mega Linked List Manager v1.7.1\n"
+            << "\t            Mega Linked List Manager v1.8.0\n"
             << "\t          Copyright (C) 2026 M. Reza Saberi J.\n"
             << "\tThis application is free software, licensed under GPLv3.\n"
             << "\t       GitLab, Codeberg and GitHub: RezaFrequency\n"
@@ -884,207 +858,160 @@ class System {
         cout << endl;
     }
 
-    bool listCreator(bool systemCall = false) {
+    // Selects a list to operate on.
+    // Utilized by ListUtilities::[nodeSender(), listMerger(), listDuplicator()] and Operator::listMenu()
+    List* listSelector(bool selectTwoLists = false, const string& prompt = "Enter list name to select:\n") const {
+        if (vault.size() < (selectTwoLists ? 2 : 1)) {
+            cout << (selectTwoLists ? "Less than 2 lists available. Create at least 2 lists" : "No lists available. Create a list") << " first.\n";
+            return nullptr;
+        }
+        listsPrinter();
+        map<string, List*>::const_iterator it;
+        cout << prompt;
+        get_name: it = vault.find(fInput::getCleanName());
+        if (it == vault.end()) {
+            cout << "Invalid input. Enter an existing list name:\n";
+            goto get_name;
+        }
+        cout << "List \"" << it->first << "\" selected.\n";
+        return it->second;
+    }
+
+    // Utilized by ListUtilities::[nodeSender(), listMerger()]
+    List* listSelectorSecond(List* firstList, const string& prompt = "Enter another list name to select:\n") const {
+        if (vault.size() < 2) {
+            cout << "Less than 2 lists available. Create at least 2 lists first.\n";
+            return nullptr;
+        }
+        listsPrinter();
+        map<string, List*>::const_iterator it;
+        cout << prompt;
+        get_name: it = vault.find(fInput::getCleanName());
+        if (it == vault.end()) {
+            cout << "Invalid input. Enter an existing list name:\n";
+            goto get_name;
+        }
+        if (firstList == it->second) {
+            cout << "This list is already selected. Enter another list name:\n";
+            goto get_name;
+        }
+        cout << "List \"" << it->first << "\" selected.\n";
+        return it->second;
+    }
+
+    // Also, utilized by ListUtilities::[listMerger(), listDuplicator()]
+    List* listCreator(bool systemCall = false) {
         cout << "Enter name of new list:\n";
-        get_name: input = fInput::getCleanName();
-        if (vault.find(input) != vault.end()) {
+        get_name: string newName = fInput::getCleanName();
+        if (vault.find(newName) != vault.end()) {
             cout << "A list with this name already exists. Enter another name:\n";
             goto get_name;
         }
         List* newList = nullptr;
         try {
-            newList = new List(input, systemCall);
+            newList = new List(newName, systemCall);
             vault.emplace(newList->getName(), newList);
         } catch (const initializer_error&) {
             cout << "User initialization failed. Can't create list.\n";
-            return false;
+            return nullptr;
         } catch (const bad_alloc&) {
             delete newList;
             cout << "Memory allocation failed. Can't create list.\n";
-            return false;
+            return nullptr;
         }
-        return true;
+        return newList;
     }
 
+    // Also, utilized by ListUtilities::[listMerger(), listDuplicator()]
     void listDeleter(bool systemCall = false, const string& listToDelete = "") {
-        map<string, List*>::iterator it;
-        auto deleteList = [&]() {
-            if (currentList == it->second) currentList = nullptr;
-            if (currentListSecond == it->second) currentListSecond = nullptr;
-            delete it->second;
-            vault.erase(it);
-        };
         if (!systemCall) {
             if (vault.empty()) {
                 cout << "No lists to delete.\n";
                 return;
             }
             listsPrinter();
-            input = fInput::getCleanName("Enter list name to delete:\n");
-            it = vault.find(input);
+            const string input = fInput::getCleanName("Enter list name to delete:\n");
+            auto it = vault.find(input);
             if (it == vault.end()) { // Not forcing an existing name
                 cout << "List \"" << input << "\" not found.\n";
                 return;
             }
-            string toDelete = it->first;
+            const string toDelete = it->first;
             if (fInput::getYesNo("Are you sure you want to delete list \"" + toDelete + "\"?: (y/n)\n") == "n") {
                 cout << "List \"" << toDelete << "\" deletion discarded.\n";
                 return;
             }
-            deleteList();
+            delete it->second;
+            vault.erase(it);
             cout << "List \"" << toDelete << "\" deleted.\n";
         } else {
-            it = vault.find(listToDelete);
-            deleteList();
+            auto it = vault.find(listToDelete);
+            if (it == vault.end()) return; // Defensive check
+            delete it->second;
+            vault.erase(it);
         }
     }
 
-    // Passes a list to Operator::listMenu().
-    // To encapsulate System::selectList() and seperate concerns
-    List* listPasser() {
-        return selectList();
-    }
-
-    void listNameChanger(List& list) {
+    void listRenamer(List& list) {
         string oldName = list.getName();
         // Getting new name
         cout << "What name do you want to change the current name \"" << oldName << "\" to?:\n";
-        get_name: input = fInput::getCleanName();
-        if (vault.find(input) != vault.end()) {
-            cout << ((oldName != input) ? "A list with this name already exists" : "This is the current name") << ". Enter another name:\n";
+        get_name: string newName = fInput::getCleanName();
+        if (vault.find(newName) != vault.end()) {
+            cout << ((newName != oldName) ? "A list with this name already exists" : "This is the current name") << ". Enter another name:\n";
             goto get_name;
         }
-        // Changing name
-        list.changeName(input);
-        // Updating vault
+        // Renaming + Updating vault
+        list.renameList(newName);
         auto it = vault.find(oldName);
         try {
-            vault[input] = it->second;
+            vault[newName] = it->second;
         } catch (const bad_alloc&) {
-            list.changeName(oldName);
+            list.renameList(oldName);
             cout << "Failed to change list name.\n";
             return;
         }
         vault.erase(it);
-        cout << "Name changed to \"" << input << "\".\n";
+        cout << "Name changed to \"" << newName << "\".\n";
     }
 
-    // Sends all nodes or all nodes with specific value from one list to another in two modes, and optionally deletes sent nodes
-    void nodeSender() {
-        if (vault.size() < 2) {
-            cout << "Need at least 2 lists for send operation.\n";
-            return;
-        }
-        // Getting which nodes to send
-        selectList("Enter sender list name to select:\n");
-        selectListSecond("Enter taker list name to select:\n");
-        cout<< "\nHow do you want to send nodes?\n\n"
-            << "\t1. Send all nodes\n"
-            << "\t2. Send all nodes with a value\n\n";
-        unsigned int menuNumber = fInput::getUInt(false, "Enter corresponding number:\n", 2);
-        double sendValue = 0;
-        if (menuNumber == 2) sendValue = fInput::getValue("Enter the value to send:\n");
-        // Sending nodes
-        if (!currentList->sendNodes(*currentListSecond, menuNumber == 1, sendValue)) {
-            cout << "Send operation failed.\n";
-            return;
-        }
-        // Sent nodes deletion
-        bool deleteSent = (fInput::getYesNo("Do you want to delete sent nodes from sender list?: (y/n)\n") == "y");
-        if (deleteSent) (menuNumber == 1) ? currentList->resetList(true) : currentList->deleteNodesWithValue(true, sendValue);
-        cout << "Requested nodes sent" << (deleteSent ? ", and deleted from sender list.\n" : ".\n");
+    // Prints current settings to Operator::settingsMenu()
+    unsigned int settingsPrinter() const {
+        unsigned int i = 0;
+        for (const auto& [settingName, settingValue] : settings)
+            cout << '\t' << ++i << ". " << settingName << ": " << (settingValue == 1 ? "On" : "Off") << '\n';
+        return i;
     }
 
-    // Merges 2 lists in different styles
-    void listMerger() {
-        if (vault.size() < 2) {
-            cout << "Need at least 2 lists for merge operation.\n";
-            return;
+    // Utilized by Operator::settingsMenu()
+    bool settingsChanger(const unsigned int& ordinal) {
+        unsigned int i = 0;
+        for (auto& [settingName, settingValue] : settings) {
+            if (++i != ordinal) continue;
+            settingValue = 1 - settingValue;
+            if (settingsSaver()) return true;
+            settingValue = 1 - settingValue;
+            return false;
         }
-        selectList();
-        selectListSecond();
-        cout<< "\nHow do you want to merge?\n\n"
-            << "\t1. Merge to new list (\"" << currentList->getName() << "\" nodes first)\n"
-            << "\t2. Merge to new list (\"" << currentListSecond->getName() << "\" nodes first)\n"
-            << "\t3. Merge to new list and sort\n"
-            << "\t4. Merge to \"" << currentList->getName() << "\" and delete \"" << currentListSecond->getName() << "\"\n"
-            << "\t5. Merge to \"" << currentListSecond->getName() << "\" and delete \"" << currentList->getName() << "\"\n\n";
-        unsigned int menuNumber = fInput::getUInt(false, "Enter corresponding number:\n", 5);
-        cout << "Starting merge..." << endl;
-        if (menuNumber <= 3) {
-            // New list creation
-            if (!listCreator(true)) goto fail;
-            auto it = vault.find(input);
-            // Merging to new list
-            if (menuNumber != 2) {
-                if (!currentList->sendNodes(*it->second)) goto fail_dl;
-                if (!currentListSecond->sendNodes(*it->second)) goto fail_dl;
-                if (menuNumber == 3) it->second->sortList(true);
-            } else {
-                if (!currentListSecond->sendNodes(*it->second)) goto fail_dl;
-                if (!currentList->sendNodes(*it->second)) goto fail_dl;
-            }
-            cout << "Merged list \"" << it->first << "\" created from lists \"" << currentList->getName() << "\" and \"" << currentListSecond->getName() << "\".\n";
-            // Original lists deletion
-            if (fInput::getYesNo("Do you want to delete original lists?: (y/n)\n") == "y") {
-                listDeleter(true, currentList->getName());
-                listDeleter(true, currentListSecond->getName());
-                cout << "Original lists deleted.\n";
-            }
-        } else {
-            if (menuNumber == 4) {
-                if (!currentListSecond->sendNodes(*currentList)) goto fail;
-                listDeleter(true, currentListSecond->getName());
-                cout << "Merged both lists to \"" << currentList->getName() << "\".\n";
-            } else {
-                if (!currentList->sendNodes(*currentListSecond)) goto fail;
-                listDeleter(true, currentList->getName());
-                cout << "Merged both lists to \"" << currentListSecond->getName() << "\".\n";
-            }
-        }
-        return;
-        fail_dl: listDeleter(true, input);
-        fail: cout << "Merge operation failed.\n";
+        return false;
     }
 
-    void listDuplicator() {
-        if (vault.empty()) {
-            cout << "No lists to duplicate.\n";
-            return;
-        }
-        selectList();
-        map<string, List*>::iterator it;
-        if (!listCreator(true)) goto fail;
-        it = vault.find(input);
-        if (!currentList->sendNodes(*it->second)) goto fail_dl;
-        cout << "List \"" << it->first << "\" created as duplicate of \"" << currentList->getName() << "\".\n";
-        return;
-        fail_dl: listDeleter(true, input);
-        fail: cout << "Duplicate operation failed.\n";
-    }
-
-    // Saves lists to CSV file
+    // Saves lists to CSV file.
+    // Also, utilized by System destructor
     bool vaultSaver(bool systemCall = false) const {
         const string savecsv = "MLLM_vault.csv", savetmp = "MLLM_vault.tmp";
         error_code ec;
         auto badSave = [&](bool fs = false) {
             filesystem::remove(savetmp, ec);
-            if (!systemCall) cout << (fs ? ec.message() + ". " : "") << "Save operation failed.\n";
+            if (!systemCall) cout << (fs ? ec.message() + ". " : "") << "Save failed.\n";
             return false;
         };
         // Previous save file protection
         if (!systemCall && filesystem::exists(savecsv, ec)) {
             if (ec) return badSave(true);
-            ifstream saveF(savecsv);
-            if (saveF.is_open()) {
-                if (fInput::getYesNo("Saving will overwrite existing save file. Do you want to continue?: (y/n)\n") == "n") {
-                    cout << "Save operation cancelled.\n";
-                    return true;
-                }
-            } else {
-                if (fInput::getYesNo("Opening existing save file failed. Do you want to continue overwriting existing save file?: (y/n)\n") == "n") {
-                    return badSave();
-                }
+            if (fInput::getYesNo("Do you want to overwrite existing save file?: (y/n)\n") == "n") {
+                cout << "Save cancelled.\n";
+                return true;
             }
         }
         // Saving to temporary file
@@ -1096,7 +1023,7 @@ class System {
             list->printStream(tempF);
             tempF << endl;
             if (tempF.fail()) {
-                if (systemCall || fInput::getYesNo("Write operation failed. Do you want to save partial data?: (y/n)\n") == "n") {
+                if (systemCall || fInput::getYesNo("Write failed. Do you want to save partial data?: (y/n)\n") == "n") {
                     tempF.close();
                     return badSave();
                 }
@@ -1114,34 +1041,35 @@ class System {
         // Setting temporary file as save file
         filesystem::rename(savetmp, savecsv, ec);
         if (ec) return badSave(true);
-        if (!systemCall) cout << "Save operation " << (saveError ? "with partial data " : "") << "complete.\n";
+        if (!systemCall) cout << "Save to file \"" << savecsv << (saveError ? "\" with partial data " : "\" ") << "complete.\n";
         return !saveError;
     }
 
-    // Loads lists from CSV file
+    // Loads lists from CSV file.
+    // Also, utilized by System constructor
     bool vaultLoader(bool systemCall = false) {
         // Current lists protection
         if (!systemCall && !vault.empty() && fInput::getYesNo("Loading will overwrite current lists. Do you want to continue?: (y/n)\n") == "n") {
-            cout << "Load operation cancelled.\n";
+            cout << "Load cancelled.\n";
             return true;
         }
         // Opening save file
         const string savecsv = "MLLM_vault.csv";
         error_code ec;
         auto badLoad = [&](bool fs = false) {
-            if (!systemCall) cout << (fs ? ec.message() : "Can't open save file") << ". Load operation failed.\n";
+            if (!systemCall) cout << (fs ? ec.message() : "Can't open save file") << ". Load failed.\n";
             return false;
         };
         if (!filesystem::exists(savecsv, ec)) {
             if (ec) return badLoad(true);
-            if (!systemCall) cout << "No save file found. Load operation complete.\n";
+            if (!systemCall) cout << "File \"" << savecsv << "\" not found.\n";
             return true;
         }
         ifstream saveF(savecsv);
         if (!saveF.is_open()) return badLoad();
         if (filesystem::file_size(savecsv, ec) == 0) {
             if (ec) return badLoad(true);
-            if (!systemCall) cout << "Save file is empty. Load operation complete.\n";
+            if (!systemCall) cout << "Save file is empty. Load complete.\n";
             return true;
         }
         // Loading to temporary vault with error logging
@@ -1195,46 +1123,114 @@ class System {
             for (auto& pair : vault) delete pair.second;
             vault.clear();
             vault = move(tempVault);
-            if (!systemCall) cout << "Load operation " << (full ? "" : "with partial data ") << "complete.\n";
+            if (!systemCall) cout << "Load " << (full ? "" : "with partial data ") << "complete.\n";
             return full;
         };
-        if (badLineE != 0 || duplicateE != 0 || badAllocE != 0) {
-            if (systemCall) {
-                for (auto& pair : tempVault) delete pair.second;
-                return false;
-            }
-            cout << "\nEncountered issues during load operation:\n";
-            if (badLineE != 0) cout << "\t" << (eOverflow && badLineE == numeric_limits<unsigned int>::max() ? "Over " : "") << badLineE << " line" << (badLineE != 1 ? "s" : "") << " in save file with invalid format (line" << (badLineE != 1 ? "s" : "") << " skipped)\n";
-            if (duplicateE != 0) cout << "\t" << (eOverflow && duplicateE == numeric_limits<unsigned int>::max() ? "Over " : "") << duplicateE << " duplicate list name" << (duplicateE != 1 ? "s" : "") << " (first occurrence kept, later duplicates skipped)\n";
-            if (badAllocE != 0) cout << "\t" << (eOverflow && badAllocE == numeric_limits<unsigned int>::max() ? "Over " : "") << badAllocE << " list/node memory allocation error" << (badAllocE != 1 ? "s (lists" : " (list") << " skipped)\n";
-            if (fInput::getYesNo("\nDo you want to load partial data?: (y/n)\n") == "y") return updateVault(false);
+        if (badLineE == 0 && duplicateE == 0 && badAllocE == 0) return updateVault(true);
+        if (systemCall) {
             for (auto& pair : tempVault) delete pair.second;
-            cout << "Load operation with partial data cancelled.\n";
             return false;
         }
-        return updateVault(true);
-    }
-
-    // Prints current settings to Operator::settingsMenu()
-    unsigned int settingsPrinter() const {
-        unsigned int i = 0;
-        for (const auto& [settingName, settingValue] : settings) {
-            cout << '\t' << ++i << ". " << settingName << ": " << (settingValue == 1 ? "On" : "Off") << '\n';
-        }
-        return i;
-    }
-
-    // Utilized by Operator::settingsMenu()
-    bool settingsChanger(const unsigned int& ordinal) {
-        unsigned int i = 0;
-        for (auto& [settingName, settingValue] : settings) {
-            if (++i != ordinal) continue;
-            settingValue = 1 - settingValue;
-            if (settingsSaver()) return true;
-            settingValue = 1 - settingValue;
-            return false;
-        }
+        cout << "\nEncountered issues during load:\n";
+        if (badLineE != 0) cout << "\t" << (eOverflow && badLineE == numeric_limits<unsigned int>::max() ? "Over " : "") << badLineE << " line" << (badLineE != 1 ? "s" : "") << " in save file with invalid format (line" << (badLineE != 1 ? "s" : "") << " skipped)\n";
+        if (duplicateE != 0) cout << "\t" << (eOverflow && duplicateE == numeric_limits<unsigned int>::max() ? "Over " : "") << duplicateE << " duplicate list name" << (duplicateE != 1 ? "s" : "") << " (first occurrence kept, later duplicates skipped)\n";
+        if (badAllocE != 0) cout << "\t" << (eOverflow && badAllocE == numeric_limits<unsigned int>::max() ? "Over " : "") << badAllocE << " list/node memory allocation error" << (badAllocE != 1 ? "s (lists" : " (list") << " skipped)\n";
+        if (fInput::getYesNo("\nDo you want to load partial data?: (y/n)\n") == "y") return updateVault(false);
+        for (auto& pair : tempVault) delete pair.second;
+        cout << "Load with partial data cancelled.\n";
         return false;
+    }
+
+};
+
+// Performs multi-list operations.
+class ListUtilities {
+
+    public:
+ 
+    // Sends all nodes or all nodes with specific value from one list to another in two modes, and optionally deletes sent nodes
+    static void nodeSender(System& system) {
+        // Getting which nodes to send
+        List* firstList = system.listSelector(true, "Enter sender list name to select:\n");
+        if (!firstList) return;
+        List* secondList = system.listSelectorSecond(firstList, "Enter taker list name to select:\n");
+        cout<< "\nHow do you want to send nodes?\n\n"
+            << "\t1. Send all nodes\n"
+            << "\t2. Send all nodes with a value\n\n";
+        unsigned int menuNumber = fInput::getUInt(false, "Enter corresponding number:\n", 2);
+        double sendValue = 0;
+        if (menuNumber == 2) sendValue = fInput::getValue("Enter the value to send:\n");
+        // Sending nodes
+        if (!firstList->sendNodesTo(*secondList, menuNumber == 1, sendValue)) {
+            cout << "Send failed.\n";
+            return;
+        }
+        // Sent nodes deletion
+        bool deleteSent = (fInput::getYesNo("Do you want to delete sent nodes from sender list?: (y/n)\n") == "y");
+        if (deleteSent) (menuNumber == 1) ? firstList->resetList(true) : firstList->deleteNodesWithValue(true, sendValue);
+        cout << "Requested nodes sent" << (deleteSent ? ", and deleted from sender list.\n" : ".\n");
+    }
+
+    // Merges 2 lists in different styles
+    static void listMerger(System& system) {
+        List* firstList = system.listSelector(true);
+        if (!firstList) return;
+        List* secondList = system.listSelectorSecond(firstList);
+        cout<< "\nHow do you want to merge?\n\n"
+            << "\t1. Merge to new list (\"" << firstList->getName() << "\" nodes first)\n"
+            << "\t2. Merge to new list (\"" << secondList->getName() << "\" nodes first)\n"
+            << "\t3. Merge to new list and sort\n"
+            << "\t4. Merge to \"" << firstList->getName() << "\" and delete \"" << secondList->getName() << "\"\n"
+            << "\t5. Merge to \"" << secondList->getName() << "\" and delete \"" << firstList->getName() << "\"\n\n";
+        unsigned int menuNumber = fInput::getUInt(false, "Enter corresponding number:\n", 5);
+        cout << "Starting merge..." << endl;
+        List* mergedList;
+        if (menuNumber <= 3) {
+            // New list creation
+            mergedList = system.listCreator(true);
+            if (!mergedList) goto fail;
+            // Merging to new list
+            if (menuNumber == 1) {
+                if (!firstList->sendNodesTo(*mergedList)) goto fail_dl;
+                if (!secondList->sendNodesTo(*mergedList)) goto fail_dl;
+            } else {
+                if (!secondList->sendNodesTo(*mergedList)) goto fail_dl;
+                if (!firstList->sendNodesTo(*mergedList)) goto fail_dl;
+                if (menuNumber == 3) mergedList->sortList(true);
+            }
+            cout << "Merged list \"" << mergedList->getName() << "\" created from lists \"" << firstList->getName() << "\" and \"" << secondList->getName() << "\".\n";
+            // Original lists deletion
+            if (fInput::getYesNo("Do you want to delete original lists?: (y/n)\n") == "y") {
+                system.listDeleter(true, firstList->getName());
+                system.listDeleter(true, secondList->getName());
+                cout << "Original lists deleted.\n";
+            }
+        } else {
+            if (menuNumber == 4) {
+                if (!secondList->sendNodesTo(*firstList)) goto fail;
+                system.listDeleter(true, secondList->getName());
+                cout << "Merged both lists to \"" << firstList->getName() << "\".\n";
+            } else {
+                if (!firstList->sendNodesTo(*secondList)) goto fail;
+                system.listDeleter(true, firstList->getName());
+                cout << "Merged both lists to \"" << secondList->getName() << "\".\n";
+            }
+        }
+        return;
+        fail_dl: system.listDeleter(true, mergedList->getName());
+        fail: cout << "Merge failed.\n";
+    }
+
+    static void listDuplicator(System& system) {
+        List* firstList = system.listSelector();
+        if (!firstList) return;
+        List* dupList = system.listCreator(true);
+        if (!dupList) goto fail;
+        if (!firstList->sendNodesTo(*dupList)) goto fail_dl;
+        cout << "List \"" << dupList->getName() << "\" created as duplicate of \"" << firstList->getName() << "\".\n";
+        return;
+        fail_dl: system.listDeleter(true, dupList->getName());
+        fail: cout << "Duplication failed.\n";
     }
 
 };
@@ -1244,15 +1240,13 @@ class System {
 class Operator {
 
     System& system;
-    unsigned int menuNumber;
-    bool op = true;
 
     Operator() : system(System::getInstance()) {}
 
-    // Calls various operations of lists
-    void listMenu(List& list) {
-        while (op) {
-            cout<< "\n\t\t== View and Modify \"" << list.getName() << "\" ==\n\n"
+    // Various List operations
+    void listMenu(List& list) const {
+        while (true) {
+            cout<< "\n\t\t== List \"" << list.getName() << "\" Menu ==\n\n"
                 << "What do you wish to do?\n\n"
                 << "\t 1. View list name\n"
                 << "\t 2. View list type\n"
@@ -1261,21 +1255,23 @@ class Operator {
                 << "\t 5. View nodes count\n"
                 << "\t 6. View nodes sum\n"
                 << "\t 7. View nodes average\n"
-                << "\t 8. View sorted status\n"
-                << "\t 9. Change list name\n"
-                << "\t10. Search list\n"
-                << "\t11. Sort list\n"
-                << "\t12. Reverse list\n"
-                << "\t13. Insert node at location\n"
-                << "\t14. Insert node at beginning\n"
-                << "\t15. Insert node at end\n"
-                << "\t16. Insert node at sorted list\n"
-                << "\t17. Update node value\n"
-                << "\t18. Delete node at location\n"
-                << "\t19. Delete nodes with value\n"
-                << "\t20. Reset list\n"
+                << "\t 8. View nodes with highest value\n"
+                << "\t 9. View nodes with lowest value\n"
+                << "\t10. View sorted status\n"
+                << "\t11. Change list name\n"
+                << "\t12. Search list\n"
+                << "\t13. Sort list\n"
+                << "\t14. Reverse list\n"
+                << "\t15. Insert node at location\n"
+                << "\t16. Insert node at beginning\n"
+                << "\t17. Insert node at end\n"
+                << "\t18. Insert node at sorted list\n"
+                << "\t19. Update node value\n"
+                << "\t20. Delete node at location\n"
+                << "\t21. Delete nodes with value\n"
+                << "\t22. Reset list\n"
                 << "\t 0. Go back\n\n";
-            menuNumber = fInput::getUInt(true, "Enter corresponding number:\n", 20);
+            const unsigned int menuNumber = fInput::getUInt(true, "Enter corresponding number:\n", 22);
             switch (menuNumber) {
                 case 1: list.getName(true); break;
                 case 2: list.printType(); break;
@@ -1284,38 +1280,56 @@ class Operator {
                 case 5: list.getNodesCount(true); break;
                 case 6: list.getSum(true); break;
                 case 7: list.printAverage(); break;
-                case 8: list.printSortedStatus(); break;
-                case 9: system.listNameChanger(list); break;
-                case 10: list.searchList(); break;
-                case 11: list.sortList(); break;
-                case 12: list.reverseList(); break;
-                case 13: list.insertNode(); break;
-                case 14: list.insertNode(true); break;
-                case 15: list.insertNode(false, true); break;
-                case 16: list.insertAtSortedList(); break;
-                case 17: list.updateNode(); break;
-                case 18: list.deleteNodeAtLocation(); break;
-                case 19: list.deleteNodesWithValue(); break;
-                case 20: list.resetList(); break;
-                case 0:
-                default: op = false;
+                case 8: list.printExtremeValue(true); break;
+                case 9: list.printExtremeValue(false); break;
+                case 10: list.printSortedStatus(); break;
+                case 11: system.listRenamer(list); break;
+                case 12: list.searchList(); break;
+                case 13: list.sortList(); break;
+                case 14: list.reverseList(); break;
+                case 15: list.insertNode(); break;
+                case 16: list.insertNode(true); break;
+                case 17: list.insertNode(false, true); break;
+                case 18: list.insertAtSortedList(); break;
+                case 19: list.updateNode(); break;
+                case 20: list.deleteNodeAtLocation(); break;
+                case 21: list.deleteNodesWithValue(); break;
+                case 22: list.resetList(); break;
+                case 0: default: return;
             }
         }
-        op = true;
+    }
+
+    // Multi-List operations
+    void utilitiesMenu() const {
+        while (true) {
+            cout<< "\n\t\t== List Utilities Menu ==\n\n"
+                << "What do you wish to do?\n\n"
+                << "\t 1. Merge 2 lists\n"
+                << "\t 2. Duplicate a list\n"
+                << "\t 3. Send nodes from a list to another\n"
+                << "\t 0. Go back\n\n";
+            const unsigned int menuNumber = fInput::getUInt(true, "Enter corresponding number:\n", 3);
+            switch (menuNumber) {
+                case 1: ListUtilities::listMerger(system); break;
+                case 2: ListUtilities::listDuplicator(system); break;
+                case 3: ListUtilities::nodeSender(system); break;
+                case 0: default: return;
+            }
+        }
     }
 
     // Operates System settings-change functionality
-    void settingsMenu() {
+    void settingsMenu() const {
         while (true) {
             cout<< "\n\t\t== System Settings ==\n\n"
                 << "Which setting do you wish to change?\n\n";
-            menuNumber = fInput::getUInt(true, "\t0. Go back\n\nEnter corresponding number:\n", system.settingsPrinter());
+            const unsigned int menuNumber = fInput::getUInt(true, "\t0. Go back\n\nEnter corresponding number:\n", system.settingsPrinter());
             if (menuNumber == 0) break;
-            if (system.settingsChanger(menuNumber)) {
+            if (system.settingsChanger(menuNumber))
                 cout << "Setting changed.\n";
-            } else {
+            else
                 cout << "Setting change failed.\n";
-            }
         }
     }
 
@@ -1331,42 +1345,40 @@ class Operator {
     
     ~Operator() {}
 
-    void mainMenu() {
-        while (op) {
+    void mainMenu() const {
+        while (true) {
             cout<< "\n\t\t== Main Menu ==\n\n"
                 << "What do you wish to do?\n\n"
                 << "\t 1. Create a List\n"
                 << "\t 2. View current lists\n"
                 << "\t 3. View and modify a list\n"
                 << "\t 4. Delete a list\n"
-                << "\t 5. Merge 2 lists\n"
-                << "\t 6. Duplicate a list\n"
-                << "\t 7. Send nodes from a list to another\n"
-                << "\t 8. Save lists to save file\n"
-                << "\t 9. Load lists from save file\n"
-                << "\t10. Settings\n"
-                << "\t11. About\n"
+                << "\t 5. Multi-list operations\n"
+                << "\t 6. Save lists\n"
+                << "\t 7. Load lists\n"
+                << "\t 8. Settings\n"
+                << "\t 9. About\n"
                 << "\t 0. Exit application\n\n";
-            menuNumber = fInput::getUInt(true, "Enter corresponding number:\n", 11);
+            const unsigned int menuNumber = fInput::getUInt(true, "Enter corresponding number:\n", 9);
             switch (menuNumber) {
                 case 1: system.listCreator(); break;
                 case 2: system.listsPrinter(); break;
-                case 3: if (List* passedList = system.listPasser(); passedList) listMenu(*passedList); break;
+                case 3: if (List* passedList = system.listSelector(); passedList) listMenu(*passedList); break;
                 case 4: system.listDeleter(); break;
-                case 5: system.listMerger(); break;
-                case 6: system.listDuplicator(); break;
-                case 7: system.nodeSender(); break;
-                case 8: system.vaultSaver(); break;
-                case 9: system.vaultLoader(); break;
-                case 10: settingsMenu(); break;
-                case 11: system.about(); break;
-                case 0:
-                default: if (fInput::getYesNo("Are you sure you want to exit Mega Linked List Manager?: (y/n)\n") == "y") op = false;
+                case 5: utilitiesMenu(); break;
+                case 6: system.vaultSaver(); break;
+                case 7: system.vaultLoader(); break;
+                case 8: settingsMenu(); break;
+                case 9: system.about(); break;
+                case 0: default:
+                    if (fInput::getYesNo("Are you sure you want to exit Mega Linked List Manager?: (y/n)\n") == "y") {
+                        cout << "\n\tGoodbye. See you soon.\n";
+                        return;
+                    }
             }
         }
-        cout << "\n\tGoodbye. See you soon.\n";
     }
-    
+
 };
 
 int main() {

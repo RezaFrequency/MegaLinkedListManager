@@ -14,12 +14,12 @@
 - **Delete:** Delete nodes by specific index or value, or delete all nodes.
 - **Search:** Locate values with address and index reporting, optimized based on the list's sorted state.
 - **Update:** Modify value of a specific node.
-- **Evaluate:** Display sum and average of nodes values.
+- **Evaluate:** Display sum, average, and highest/lowest values of nodes.
 - **Sort:** Sort nodes using optimized Bubble Sort.
 - **Reverse:** Reverse order of nodes.
 - **Visualize:** Visualize list structure and node linkages, or nodes with details.
 
-### Cross-List Operations
+### Multi-List Operations
 - **Merge:** Merge two lists using distinct modes.
 - **Duplicate:** Create deep copies of existing lists.
 - **Send nodes:** Transfer or copy values of all nodes or nodes with a specific value, from one list to another.
@@ -33,8 +33,9 @@ This project was engineered with a focus on stability, modularity, and explicit 
 - This application utilizes a modular architecture to separate concerns:
 	- **fInput Class:** Manages input acquisition, safety, validation, and sanitization.
 	- **List Class:** Linked list data structure implementation. Performs single-list operations.
-	- **System Class:** Manages List objects lifecycle (creation, deletion and storage) and performs multi-list operations.
-	- **Operator Class:** Manages application lifetime, displays menus and calls corresponding System and List operations.
+	- **System Class:** Owns List objects and manages their lifecycle and persistence.
+	- **ListUtilities Class:** Performs multi-list operations.
+	- **Operator Class:** Manages application lifetime, displays menus and calls corresponding System, List and ListUtilities operations.
 - Singleton Pattern: System and Operator classes are implemented using Meyer’s Singleton, providing a controlled global access point and automatic lifetime management.
 
 ### 2. Memory Management
