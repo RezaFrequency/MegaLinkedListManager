@@ -28,7 +28,7 @@
 *   Temporary containers are minimally used. Watch their flow.
 */
 
-// v1.8.1
+// v1.9.0.1
 
 #include <iostream>
 #include <iomanip>
@@ -51,22 +51,31 @@ class fInput {
 
     public:
 
-    // std::getline with failure management
+    // Reads user input with failure management
     static void getline(string& s) {
         if (!std::getline(cin, s)) throw input_error();
+    }
+
+    // Reads save file content with failure management
+    static bool getline(istream& is, string& s) {
+        if (!std::getline(is, s)) {
+            if (is.eof()) return false;
+            else throw input_error();
+        }
+        return true;
     }
 
     // Validates input (integer or floating-point)
     static bool isNumber(const string& s, double& result) {
         if (s.empty()) return false;
-        string::size_type i = (s[0] == '+' || s[0] == '-') ? 1 : 0;
+        string::size_type i = s[0] == '+' || s[0] == '-' ? 1 : 0;
         if (i == s.size() || s.back() == '.' || s[i] == '.') return false;
         if (s[i] == '0' && s.size() - i > 1 && s[i+1] != '.') return false;
         double whole = 0, frac = 0, factor = 0.1;
         bool dotSeen = false;
         for (; i < s.size(); i++) {
             if (isdigit(static_cast<unsigned char>(s[i]))) {
-                int digit = s[i] - '0';
+                const unsigned int digit = s[i] - '0';
                 if (!dotSeen) {
                     if (whole > numeric_limits<double>::max() / 10) return false;
                     whole = whole * 10 + digit;
@@ -80,7 +89,7 @@ class fInput {
                 dotSeen = true;
             } else return false;
         }
-        whole = (s[0] != '-') ? (whole + frac) : -(whole + frac);
+        whole = s[0] != '-' ? whole + frac : -(whole + frac);
         if (!isfinite(whole)) return false;
         result = whole;
         return true;
@@ -92,7 +101,7 @@ class fInput {
         unsigned int temp = 0;
         for (string::size_type i = 0; i < s.size(); i++) {
             if (!isdigit(static_cast<unsigned char>(s[i]))) return false;
-            unsigned int digit = s[i] - '0';
+            const unsigned int digit = s[i] - '0';
             if (temp > (numeric_limits<unsigned int>::max() - digit) / 10) return false;
             temp = temp * 10 + digit;
         }
@@ -166,7 +175,7 @@ class fInput {
     }
 
     // Gets unsigned integer from user
-    static unsigned int getUInt(bool allowZero, const string& prompt = "", const unsigned int& max = numeric_limits<unsigned int>::max()) {
+    static unsigned int getUInt(const bool allowZero, const string& prompt = "", const unsigned int& max = numeric_limits<unsigned int>::max()) {
         if (!prompt.empty()) cout << prompt;
         string input;
         unsigned int UInteger;
@@ -178,15 +187,6 @@ class fInput {
         return UInteger;
     }
 
-    // Reads save file contents
-    static bool getFileLine(istream& is, string& s) {
-        if (!std::getline(is, s)) {
-            if (is.eof()) return false;
-            else throw input_error();
-        }
-        return true;
-    }
-
 };
 
 // FFVD: Abstract baseList class for implementation of different types of linked lists
@@ -195,37 +195,31 @@ class fInput {
 // Performs single-list operations.
 class List {
 
-    struct node {
-        double info; // FFVD: Templated info
-        node* link;
+    struct Node {
+        double info;
+        Node* link;
     };
 
-    // Attributes
     string name;
-    node* head = nullptr; // Pointer to first node
-    node* tail = nullptr; // Pointer to last node
+    Node* head = nullptr; // First node
+    Node* tail = nullptr; // Last node
+    Node* newNode = nullptr; // Temporary container of a new node
     unsigned int nodesCount = 0;
     bool isSorted = true;
 
-    // Temporary containers
-    node* newNode = nullptr;
-    double value;
-    
     // Utilized by List constructor
     bool initializeList() {
         // Getting initial nodes count
         get_target: unsigned int targetNodesCount = fInput::getUInt(false, "How many nodes do you want this list to have?:\n");
         if (targetNodesCount > 22 && fInput::getYesNo("Are you sure you want to initialize " + to_string(targetNodesCount) + " nodes?: (y/n)\n") == "n") goto get_target;
         // Head node creation
-        value = fInput::getValue("Enter value for node 1:\n");
-        if (!createNode(true)) return false;
+        if (!createNode(true, fInput::getValue("Enter value for node 1:\n"))) return false;
         head = tail = newNode;
         newNode = nullptr;
         nodesCount++;
         // Remaining nodes creation
         for (unsigned int i = 2; i <= targetNodesCount; i++) {
-            value = fInput::getValue("Enter value for node " + to_string(i) + ":\n");
-            if (!createNode(true)) return false;
+            if (!createNode(true, fInput::getValue("Enter value for node " + to_string(i) + ":\n"))) return false;
             if (isSorted) isSorted = (tail->info <= newNode->info);
             tail = tail->link = newNode;
             newNode = nullptr;
@@ -236,14 +230,14 @@ class List {
     }
 
     // Single private node creator method
-    bool createNode(bool systemCall = false, bool silent = false) {
+    bool createNode(const bool systemCall = false, const double& value = 0, const bool silent = false) {
         if (nodesCount == numeric_limits<unsigned int>::max()) {
             if (!silent) cout << "List can't have more nodes.\n";
             return false;
         }
-        if (!systemCall) value = fInput::getValue("Enter value for new node:\n");
+        if (newNode) return false; // Defensive
         try {
-            newNode = new node{value, nullptr};
+            newNode = new Node{systemCall ? value : fInput::getValue("Enter value for new node:\n"), nullptr};
         } catch (const bad_alloc&) {
             if (!silent) cout << "Memory allocation failed. Can't create node.\n";
             return false;
@@ -251,13 +245,13 @@ class List {
         return true;
     }
 
-    // Copy through ListUtilities::[listDuplicator(), nodeSender()]
+    // Copy through ListUtilities::[nodeSender(), listDuplicator()]
     List(const List&) = delete;
     List& operator=(const List&) = delete;
 
     public:
 
-    List(string nameInput, bool systemCall = false) : name(nameInput) {
+    List(const string& nameInput, const bool systemCall = false) : name(nameInput) {
         if (systemCall) return;
         if (fInput::getYesNo("Do you want to initialize the list?: (y/n)\n") == "n") {
             cout << "Empty List \"" << name << "\" created.\n";
@@ -276,13 +270,13 @@ class List {
     }
 
     // Utilized by List constructor for initializer error recovery, List destructor and List::sendNodesTo()
-    void resetList(bool systemCall = false) {
+    void resetList(const bool systemCall = false) {
         if (!systemCall && fInput::getYesNo("Are you sure you want to reset list \"" + name + "\"?: (y/n)\n") == "n") {
-            cout << "Resetting cancelled.\n";
+            cout << "Resetting canceled.\n";
             return;
         }
         while (head) {
-            node* next = head->link;
+            Node* const next = head->link;
             delete head;
             head = next;
         }
@@ -293,7 +287,7 @@ class List {
         if (!systemCall) cout << "List \"" << name << "\" got reset.\n";
     }
 
-    string getName(bool print = false) const {
+    string getName(const bool print = false) const {
         if (print) cout << "This list's name is \"" << name << "\".\n";
         return name;
     }
@@ -311,9 +305,9 @@ class List {
             << setprecision(numeric_limits<double>::digits10)
             << "[Node 1]: " << head->info << " --> " << flush;
         unsigned int i = 2;
-        for (const node* ptr = head->link; ptr; ptr = ptr->link, i++) {
+        for (const Node* ptr = head->link; ptr; ptr = ptr->link, i++) {
             cout << "[" << i << "]: " << ptr->info << " -->";
-            (i % 6 != 0) ? cout << " " << flush : cout << endl;
+            i % 6 != 0 ? cout << " " << flush : cout << endl;
         }
         cout << "Null\n" << endl;
     }
@@ -326,7 +320,7 @@ class List {
         cout<< "\nNodes' details of list \"" << name << "\":\n\n"
             << setprecision(numeric_limits<double>::digits10);
         unsigned int i = 1;
-        for (const node* ptr = head; ptr; ptr = ptr->link, i++)
+        for (const Node* ptr = head; ptr; ptr = ptr->link, i++)
             cout << "Node " << i << " --> Address: " << ptr << " --> Value: " << ptr->info << endl; // Shows address to demonstrate DS
         cout << endl;
     }
@@ -334,10 +328,10 @@ class List {
     // Utilized by System::vaultSaver()
     void printStream(ostream& out) const {
         out << fixed << setprecision(numeric_limits<double>::max_digits10);
-        for (const node* ptr = head; ptr; ptr = ptr->link) out << ',' << ptr->info;
+        for (const Node* ptr = head; ptr; ptr = ptr->link) out << ',' << ptr->info;
     }
 
-    unsigned int getNodesCount(bool print = false) const {
+    unsigned int getNodesCount(const bool print = false) const {
         if (print) {
             switch (nodesCount) {
                 case 0: cout << "List \"" << name << "\" is empty.\n"; break;
@@ -348,13 +342,13 @@ class List {
         return nodesCount;
     }
 
-    double getSum(bool print = false) const {
+    double getSum(const bool print = false) const {
         if (print && !head) {
             cout << "List \"" << name << "\" is empty.\n";
             return 0;
         }
         double sum = 0;
-        for (const node* ptr = head; ptr; ptr = ptr->link) {
+        for (const Node* ptr = head; ptr; ptr = ptr->link) {
             sum += ptr->info;
             if (!std::isfinite(sum)) {
                 if (print) cout << "Couldn't calculate nodes sum.\n";
@@ -378,18 +372,18 @@ class List {
         cout << setprecision(numeric_limits<double>::digits10) << (nodesCount == 1 ? "The sole node's value" : "Average of nodes' values") << " is " << sum / nodesCount << ".\n";
     }
 
-    // Prints highest and lowest node value
-    void printExtremeValue(bool highest) const {
+    // Prints highest or lowest node value, the count of nodes with that value, and their positions
+    void printExtremeValue(const bool highest) const {
         if (!head) {
             cout << "List \"" << name << "\" is empty.\n";
             return;
         }
         double extreme = head->info;
         unsigned int i = 0;
-        for (const node* ptr = head; ptr; ptr = ptr->link) {
+        for (const Node* ptr = head; ptr; ptr = ptr->link) {
             if (ptr->info == extreme)
                 i++;
-            else if (bool updateExtreme = highest ? (ptr->info > extreme) : (ptr->info < extreme); updateExtreme) {
+            else if (bool updateExtreme = highest ? ptr->info > extreme : ptr->info < extreme; updateExtreme) {
                 extreme = ptr->info;
                 i = 1;
             }
@@ -398,7 +392,7 @@ class List {
             << (i == 1 ? " of the sole node" : "s of the " + to_string(i) + " nodes") << " containing this value: ";
         bool seen = false;
         i = 1;
-        for (const node* ptr = head; ptr; ptr = ptr->link, i++) {
+        for (const Node* ptr = head; ptr; ptr = ptr->link, i++) {
             if (ptr->info == extreme) {
                 cout << (seen ? ", " : "") << i;
                 seen = true;
@@ -422,7 +416,7 @@ class List {
             return;
         }
         const double value = fInput::getValue("Enter the value you're searching for:\n");
-        const node* ptr = head;
+        const Node* ptr = head;
         unsigned int i = 1;
         bool found = false;
         auto printResult = [&]() {
@@ -441,14 +435,14 @@ class List {
     // Advanced Bubble Sort, optimized for improved best-case and average-case performance.
     // Also, utilized by ListUtilities::listMerger.
     // FFVD: Optimized bottom‑up Merge Sort or other O(nlogn) sort --- Intelligent sort
-    void sortList(bool systemCall = false) {
+    void sortList(const bool systemCall = false) {
         if (isSorted) {
             if (!systemCall) cout << "List is already sorted.\n";
             return;
         }
         if (!systemCall) {
             if (fInput::getYesNo("Are you sure you want to sort list \"" + name + "\"?: (y/n)\n") == "n") {
-                cout << "Sorting cancelled.\n";
+                cout << "Sorting canceled.\n";
                 return;
             }
             cout << "Starting sort..." << endl;
@@ -456,7 +450,7 @@ class List {
         bool swappedInner;
         bool swapped; // Best and average-case optimizer
         unsigned int swapIndex = nodesCount - 1; // Average-case optimizer
-        node *temp, *prev; // Helper pointers
+        Node *temp, *prev; // Helper pointers
         for (unsigned int i = 0; i < nodesCount - 1; i++) {
             if (nodesCount - 1 - i > swapIndex) continue;
             swapped = false;
@@ -478,7 +472,7 @@ class List {
                     swapped = swappedInner = true;
                 }
                 if (!swappedInner) temp = temp->link;
-                prev = (j != 0) ? prev->link : head;
+                prev = j != 0 ? prev->link : head;
             }
             if (!swapped) break;
         }
@@ -491,54 +485,49 @@ class List {
             cout << "List is empty.\n";
             return;
         }
-        node *prev = nullptr, *current = head, *next = head->link; // Helper pointers
+        Node *prev = nullptr, *current = head, *next = head->link; // Helper pointers
         // anomaly: A logical value which indicates if any out-of-order value exists in the list.
         // Utilized as a part of optimized sorted status tracking code, in List::[reverseList(), updateNode(), deleteNodeAtLocation(), deleteNodesWithValue()]
         bool anomaly = false;
         for (; next; prev = current, current = next, next = next->link) {
             current->link = prev;
-            if (!anomaly) anomaly = (current->info < next->info);
+            if (!anomaly) anomaly = current->info < next->info;
         }
         current->link = prev;
         tail = head;
         head = current;
-        isSorted = (!anomaly);
+        isSorted = !anomaly;
         cout << "List got reversed.\n";
     }
 
     // Inserts a node at beginning, at end, and after an existing node, and reports back node creation failure.
     // Also, utilized by System::vaultLoader and List::sendNodesTo() of other lists to append nodes
-    bool insertNode(bool atBeginning = false, bool atEnd = false, bool systemAppend = false, const double& appendValue = 0.0) {
+    bool insertNode(const bool atBeginning = false, const bool atEnd = false, const bool systemAppend = false, const double& appendValue = 0) {
         if ((atBeginning && atEnd) || (!atEnd && systemAppend)) {
             cout << "Invalid passed parameters.\n";
             return false;
         }
-        // New node creation
-        value = appendValue;
-        if (!createNode(systemAppend, systemAppend)) return false;
-        // Setting index
-        unsigned int locIndex = (atEnd) ? nodesCount : 0;
-        if (!atBeginning && !atEnd) {
-            printList();
-            locIndex = fInput::getUInt(true, "Enter the node number, after which you wish to insert new node (0 for beginning or empty list):\n", nodesCount);
-        }
+        // New node creation + Setting index
+        if (!createNode(systemAppend, appendValue, systemAppend)) return false;
+        if (!atBeginning && !atEnd) printList();
+        const unsigned int locIndex = atEnd ? nodesCount : (atBeginning ? 0 : fInput::getUInt(true, "Enter the node number, after which you wish to insert new node (0 for beginning or empty list):\n", nodesCount));
         // Insertion + Sorted status tracking
-        node* loc = head;
+        Node* loc = head;
         if (head) {
             if (locIndex != 0 && locIndex != nodesCount) {
                 for (unsigned int i = 1; i < locIndex; i++, loc = loc->link);
                 newNode->link = loc->link;
                 loc->link = newNode;
-                if (isSorted) isSorted = (loc->info <= loc->link->info && loc->link->info <= loc->link->link->info);
+                if (isSorted) isSorted = loc->info <= loc->link->info && loc->link->info <= loc->link->link->info;
                 cout << "Node inserted after node " << locIndex << ".\n";
             } else if (locIndex == nodesCount) {
-                if (isSorted) isSorted = (tail->info <= newNode->info);
+                if (isSorted) isSorted = tail->info <= newNode->info;
                 tail = tail->link = newNode;
                 if (!systemAppend) cout << "Node inserted at end.\n";
             } else {
                 newNode->link = head;
                 head = newNode;
-                if (isSorted) isSorted = (head->info <= head->link->info);
+                if (isSorted) isSorted = head->info <= head->link->info;
                 cout << "Node inserted at beginning.\n";
             }
         } else {
@@ -550,8 +539,7 @@ class List {
         return true;
     }
 
-    // Stable insert
-    void insertAtSortedList() {
+    void insertNodeAtSortedList() {
         if (!isSorted) {
             cout << "List is not sorted. Sort the list first.\n";
             return;
@@ -559,8 +547,8 @@ class List {
         if (!createNode()) return;
         if (head) {
             if (newNode->info >= head->info) { // Insertion at not beginning
-                node* ptr = head;
-                for (; ptr->link && ptr->link->info <= newNode->info; ptr = ptr->link);
+                Node* ptr = head;
+                for (; ptr->link && ptr->link->info <= newNode->info; ptr = ptr->link); // Stable insert
                 newNode->link = ptr->link;
                 if (!ptr->link) tail = newNode;
                 ptr->link = newNode;
@@ -584,67 +572,61 @@ class List {
         // Setting index and new value
         printList();
         const unsigned int locIndex = fInput::getUInt(false, "Enter the node number to change its value:\n", nodesCount);
-        value = fInput::getValue("Enter new value:\n");
+        const double newValue = fInput::getValue("Enter new value:\n");
         // Updating + Sorted status tracking
-        node* loc = head;
+        Node* loc = head;
         double prevValue;
         bool anomaly = false;
         for (unsigned int i = 1; i < locIndex; i++, loc = loc->link) {
-            if (i != locIndex - 1) {
-                if (!anomaly) anomaly = (loc->info > loc->link->info);
-            } else {
+            if (i == locIndex - 1)
                 prevValue = loc->info;
-            }
+            else
+                if (!anomaly) anomaly = loc->info > loc->link->info;
         }
-        loc->info = value;
+        loc->info = newValue;
         // Sorted status tracking
-        if (isSorted) {
-            isSorted = locIndex == 1 ? (nodesCount == 1 || loc->info <= loc->link->info) : (prevValue <= loc->info && (!loc->link || loc->info <= loc->link->info));
-        } else if (!anomaly) {
-            if (locIndex != 1) anomaly = (prevValue > loc->info);
+        if (isSorted)
+            isSorted = locIndex == 1 ? nodesCount == 1 || loc->info <= loc->link->info : prevValue <= loc->info && (!loc->link || loc->info <= loc->link->info);
+        else if (!anomaly) {
+            if (locIndex != 1) anomaly = prevValue > loc->info;
             for (; loc->link; loc = loc->link) {
-                if (!anomaly) anomaly = (loc->info > loc->link->info);
+                if (!anomaly) anomaly = loc->info > loc->link->info;
                 else break;
             }
-            isSorted = (!anomaly);
+            isSorted = !anomaly;
         }
-        cout << "Value of node " << locIndex << " changed to " << value << ".\n";
+        cout << "Value of node " << locIndex << " changed to " << newValue << ".\n";
     }
 
     // Also, utilized by List::sendNodesTo() to delete appended nodes in case of node creation failure
-    void deleteNodeAtLocation(bool systemCall = false, const unsigned int& deleteIndex = 0) {
+    void deleteNodeAtLocation(const bool systemCall = false, const unsigned int& deleteIndex = 0) {
         if (systemCall && (deleteIndex == 0 || deleteIndex > nodesCount)) return;
         if (!head) {
             if (!systemCall) cout << "No nodes to delete.\n";
             return;
         }
         // Setting index + Cancelling deletion
-        unsigned int locIndex;
-        if (systemCall)
-            locIndex = deleteIndex;
-        else {
-            printList();
-            locIndex = fInput::getUInt(true, "Enter node number to delete, or 0 to cancel deletion:\n", nodesCount);
-            if (locIndex == 0) {
-                cout << "Deletion cancelled.\n";
-                return;
-            }
+        if (!systemCall) printList();
+        const unsigned int locIndex = systemCall ? deleteIndex : fInput::getUInt(true, "Enter node number to delete, or 0 to cancel deletion:\n", nodesCount);
+        if (locIndex == 0) {
+            cout << "Deletion canceled.\n";
+            return;
         }
         // Deletion + Sorted status tracking
-        node* ptr = head; // Pointer to the node before to-be-deleted node. Also, to track sorted status
+        Node* ptr = head; // Pointer to the node before to-be-deleted node. Also, to track sorted status
         bool anomaly = false;
         if (locIndex != 1) {
-            if (!isSorted && locIndex != 2) anomaly = (ptr->info > ptr->link->info);
+            if (!isSorted && locIndex != 2) anomaly = ptr->info > ptr->link->info;
             for (unsigned int i = 2; i < locIndex; i++) {
                 ptr = ptr->link;
-                if (!isSorted && !anomaly && i != locIndex - 1) anomaly = (ptr->info > ptr->link->info);
+                if (!isSorted && !anomaly && i != locIndex - 1) anomaly = ptr->info > ptr->link->info;
             }
-            node* const doomed = ptr->link;
+            Node* const doomed = ptr->link;
             ptr->link = ptr->link->link;
             delete doomed;
             if (!ptr->link) tail = ptr;
         } else {
-            node* const doomed = head;
+            Node* const doomed = head;
             ptr = head = head->link;
             delete doomed;
             if (!head) tail = nullptr;
@@ -653,35 +635,31 @@ class List {
         // Sorted status tracking
         if (!isSorted && ptr) {
             for (; ptr->link; ptr = ptr->link) {
-                if (!anomaly) anomaly = (ptr->info > ptr->link->info);
+                if (!anomaly) anomaly = ptr->info > ptr->link->info;
                 else break;
             }
         }
-        if (!isSorted) isSorted = (!anomaly); // Defensive check
+        if (!isSorted) isSorted = !anomaly; // Defensive check
         if (!systemCall) cout << "Node deleted.\n";
     }
 
     // Also, utilized by ListUtilities::nodeSender()
-    void deleteNodesWithValue(bool systemCall = false, const double& deleteValue = 0.0) {
+    void deleteNodesWithValue(const bool systemCall = false, const double& deleteValue = 0.0) {
         if (!head) {
             if (!systemCall) cout << "No nodes to delete.\n";
             return;
         }
         // Setting index + Cancelling deletion
-        if (systemCall)
-            value = deleteValue;
-        else {
-            value = fInput::getValue("Enter value to delete (all nodes with this value will be deleted):\n");
-            if (fInput::getYesNo("Are you sure you want to delete all nodes with value " + to_string(value) + "?: (y/n)\n") == "n") {
-                cout << "Deletion cancelled.\n";
-                return;
-            }
+        const double value = systemCall ? deleteValue : fInput::getValue("Enter value to delete (all nodes with this value will be deleted):\n");
+        if (!systemCall && fInput::getYesNo("Are you sure you want to delete all nodes with value " + to_string(value) + "?: (y/n)\n") == "n") {
+            cout << "Deletion canceled.\n";
+            return;
         }
         // Deletion of head nodes
         unsigned int deleteCount = 0;
-        node* ptr = head;
+        Node* ptr = head;
         while (head && head->info == value) {
-            node* doomed = head;
+            Node* const doomed = head;
             ptr = head = head->link;
             delete doomed;
             nodesCount--;
@@ -698,25 +676,25 @@ class List {
         bool anomaly = false;
         while (ptr->link) {
             if (ptr->link->info == value) {
-                node* const doomed = ptr->link;
+                Node* const doomed = ptr->link;
                 ptr->link = ptr->link->link;
                 delete doomed;
                 if (!ptr->link) tail = ptr;
                 nodesCount--;
                 deleteCount++;
             } else {
-                if (!isSorted && !anomaly) anomaly = (ptr->info > ptr->link->info);
+                if (!isSorted && !anomaly) anomaly = ptr->info > ptr->link->info;
                 ptr = ptr->link;
             }
         }
-        if (!isSorted) isSorted = (!anomaly);
+        if (!isSorted) isSorted = !anomaly;
         if (!systemCall) cout << deleteCount << " nodes with value " << value << " found and deleted.\n";
     }
 
     // Sends nodes to other lists. Utilized by ListUtilities::[nodeSender(), listMerger(), listDuplicator()]
-    bool sendNodesTo(List& target, bool sendAll = true, const double& sendValue = 0.0) const {
+    bool sendNodesTo(List& target, const bool sendAll = true, const double& sendValue = 0.0) const {
         unsigned int sentNodes = 0;
-        for (const node* ptr = head; ptr; ptr = ptr->link) {
+        for (const Node* ptr = head; ptr; ptr = ptr->link) {
             if (!sendAll && ptr->info != sendValue) continue;
             if (!target.insertNode(false, true, true, ptr->info)) { // Rollback in case of node creation failure 
                 const unsigned int currentNodesCount = target.getNodesCount();
@@ -737,7 +715,7 @@ class System {
     // Database
     map<string, List*> vault;
 
-    // Multi-state settings
+    // Multi-state-ready Settings
     map<string, unsigned int> settings = {
         {"Auto Save", 0},
         {"Auto Load", 0}
@@ -780,6 +758,7 @@ class System {
     }
 
     // Loads genuine settings CSV.
+    // Rejects files that are empty, invalidly formatted, or contain unknown/duplicate/missing key or NaN/non-UInt/out-of-range value.
     // Utilized by System constructor
     bool settingsLoader() {
         const string settingscsv = "MLLM_settings.csv";
@@ -788,25 +767,21 @@ class System {
             if (ec) return false;
             return true;
         }
+        if (filesystem::file_size(settingscsv, ec) == 0) return false;
         ifstream saveF(settingscsv);
         if (!saveF.is_open()) return false;
-        if (filesystem::file_size(settingscsv, ec) == 0) {
-            if (ec) return false;
-            return true;
-        }
         map<string, unsigned int> tempSettings;
         string line;
         unsigned int settingValue, itemsCount = 0;
         while (true) {
-            if (!fInput::getFileLine(saveF, line)) break;
-            string::size_type commaP = line.find(',');
+            if (!fInput::getline(saveF, line)) break;
+            const string::size_type commaP = line.find(',');
             if (commaP == string::npos) return false;
-            string setting = line.substr(0, commaP);
-            if (settings.find(setting) == settings.end()) return false;
-            if (tempSettings.find(setting) != tempSettings.end()) return false;
+            const string setting = line.substr(0, commaP);
+            if (settings.find(setting) == settings.end() || tempSettings.find(setting) != tempSettings.end()) return false;
             if (!fInput::isUInteger(line.substr(commaP + 1), settingValue) || settingValue > 1) return false;
             try {
-                tempSettings[setting] = settingValue;
+                tempSettings.emplace(setting, settingValue);
             } catch (const bad_alloc&) {
                 return false;
             }
@@ -840,7 +815,7 @@ class System {
     void about() const {
         cout<< "\n"
             << "\t========================================================\n"
-            << "\t            Mega Linked List Manager v1.8.1\n"
+            << "\t            Mega Linked List Manager v1.9.0\n"
             << "\t          Copyright (C) 2026 M. Reza Saberi J.\n"
             << "\tThis application is free software, licensed under GPLv3.\n"
             << "\t       GitLab, Codeberg and GitHub: RezaFrequency\n"
@@ -860,7 +835,7 @@ class System {
 
     // Selects a list to operate on.
     // Utilized by ListUtilities::[nodeSender(), listMerger(), listDuplicator()] and Operator::listMenu()
-    List* listSelector(bool selectTwoLists = false, const string& prompt = "Enter list name to select:\n") const {
+    List* listSelector(const bool selectTwoLists = false, const string& prompt = "Enter list name to select:\n") const {
         if (vault.size() < (selectTwoLists ? 2 : 1)) {
             cout << (selectTwoLists ? "Less than 2 lists available. Create at least 2 lists" : "No lists available. Create a list") << " first.\n";
             return nullptr;
@@ -878,7 +853,7 @@ class System {
     }
 
     // Utilized by ListUtilities::[nodeSender(), listMerger()]
-    List* listSelectorSecond(List* firstList, const string& prompt = "Enter another list name to select:\n") const {
+    List* listSelectorSecond(const List* const firstList, const string& prompt = "Enter another list name to select:\n") const {
         if (vault.size() < 2) {
             cout << "Less than 2 lists available. Create at least 2 lists first.\n";
             return nullptr;
@@ -900,7 +875,7 @@ class System {
     }
 
     // Also, utilized by ListUtilities::[listMerger(), listDuplicator()]
-    List* listCreator(bool systemCall = false) {
+    List* listCreator(const bool systemCall = false) {
         cout << "Enter name of new list:\n";
         get_name: string newName = fInput::getCleanName();
         if (vault.find(newName) != vault.end()) {
@@ -923,7 +898,7 @@ class System {
     }
 
     // Also, utilized by ListUtilities::[listMerger(), listDuplicator()]
-    void listDeleter(bool systemCall = false, const string& listToDelete = "") {
+    void listDeleter(const bool systemCall = false, const string& listToDelete = "") {
         if (!systemCall) {
             if (vault.empty()) {
                 cout << "No lists to delete.\n";
@@ -946,7 +921,7 @@ class System {
             cout << "List \"" << toDelete << "\" deleted.\n";
         } else {
             auto it = vault.find(listToDelete);
-            if (it == vault.end()) return; // Defensive check
+            if (it == vault.end()) return; // Defensive
             delete it->second;
             vault.erase(it);
         }
@@ -958,14 +933,14 @@ class System {
         cout << "What name do you want to change the current name \"" << oldName << "\" to?:\n";
         get_name: string newName = fInput::getCleanName();
         if (vault.find(newName) != vault.end()) {
-            cout << ((newName != oldName) ? "A list with this name already exists" : "This is the current name") << ". Enter another name:\n";
+            cout << (newName == oldName ? "This is the current name" : "A list with this name already exists") << ". Enter another name:\n";
             goto get_name;
         }
         // Renaming + Updating vault
         list.renameList(newName);
         auto it = vault.find(oldName);
         try {
-            vault[newName] = it->second;
+            vault.emplace(newName, it->second);
         } catch (const bad_alloc&) {
             list.renameList(oldName);
             cout << "Failed to change list name.\n";
@@ -998,7 +973,7 @@ class System {
 
     // Saves lists to CSV file.
     // Also, utilized by System destructor
-    bool vaultSaver(bool systemCall = false) const {
+    bool vaultSaver(const bool systemCall = false) const {
         const string savecsv = "MLLM_vault.csv", savetmp = "MLLM_vault.tmp";
         error_code ec;
         auto badSave = [&](bool fs = false) {
@@ -1010,7 +985,7 @@ class System {
         if (!systemCall && filesystem::exists(savecsv, ec)) {
             if (ec) return badSave(true);
             if (fInput::getYesNo("Do you want to overwrite existing save file?: (y/n)\n") == "n") {
-                cout << "Save cancelled.\n";
+                cout << "Save canceled.\n";
                 return true;
             }
         }
@@ -1045,12 +1020,12 @@ class System {
         return !saveError;
     }
 
-    // Loads lists from CSV file.
+    // Fault-tolerant Load from CSV file.
     // Also, utilized by System constructor
-    bool vaultLoader(bool systemCall = false) {
+    bool vaultLoader(const bool systemCall = false) {
         // Current lists protection
         if (!systemCall && !vault.empty() && fInput::getYesNo("Loading will overwrite current lists. Do you want to continue?: (y/n)\n") == "n") {
-            cout << "Load cancelled.\n";
+            cout << "Load canceled.\n";
             return true;
         }
         // Opening save file
@@ -1084,7 +1059,7 @@ class System {
         while (true) {
             // Getting line
             try {
-                if (!fInput::getFileLine(saveF, line)) break;
+                if (!fInput::getline(saveF, line)) break;
             } catch (const input_error&) {
                 for (auto& pair : tempVault) delete pair.second;
                 throw;
@@ -1092,13 +1067,13 @@ class System {
             if (!fInput::cleanString(line)) { eIncrement(badLineE); continue; }
             // Empty list creation
             string::size_type commaP = line.find(',');
-            string name = (commaP == string::npos) ? line : line.substr(0, commaP);
+            string name = commaP == string::npos ? line : line.substr(0, commaP);
             if (!fInput::cleanString(name)) { eIncrement(badLineE); continue; }
             if (tempVault.find(name) != tempVault.end()) { eIncrement(duplicateE); continue; }
             List* newList = nullptr;
             try {
                 newList = new List(name, true);
-                tempVault[name] = newList;
+                tempVault.emplace(name, newList);
             } catch (const bad_alloc&) {
                 delete newList;
                 eIncrement(badAllocE); continue;
@@ -1137,7 +1112,7 @@ class System {
         if (badAllocE != 0) cout << "\t" << (eOverflow && badAllocE == numeric_limits<unsigned int>::max() ? "Over " : "") << badAllocE << " list/node memory allocation error" << (badAllocE != 1 ? "s (lists" : " (list") << " skipped)\n";
         if (fInput::getYesNo("\nDo you want to load partial data?: (y/n)\n") == "y") return updateVault(false);
         for (auto& pair : tempVault) delete pair.second;
-        cout << "Load with partial data cancelled.\n";
+        cout << "Load with partial data canceled.\n";
         return false;
     }
 
@@ -1147,55 +1122,59 @@ class System {
 class ListUtilities {
 
     public:
- 
+
     // Sends all nodes or all nodes with specific value from one list to another in two modes, and optionally deletes sent nodes
     static void nodeSender(System& system) {
         // Getting which nodes to send
-        List* firstList = system.listSelector(true, "Enter sender list name to select:\n");
+        List* const firstList = system.listSelector(true, "Enter sender list name to select:\n");
         if (!firstList) return;
-        List* secondList = system.listSelectorSecond(firstList, "Enter taker list name to select:\n");
+        List* const secondList = system.listSelectorSecond(firstList, "Enter taker list name to select:\n");
         cout<< "\nHow do you want to send nodes?\n\n"
             << "\t1. Send all nodes\n"
             << "\t2. Send all nodes with a value\n\n";
-        unsigned int menuNumber = fInput::getUInt(false, "Enter corresponding number:\n", 2);
-        double sendValue = 0;
-        if (menuNumber == 2) sendValue = fInput::getValue("Enter the value to send:\n");
+        const unsigned int menuNumber = fInput::getUInt(true, "Enter corresponding number, or 0 to cancel:\n", 2);
+        if (menuNumber == 0) {
+            cout << "Send canceled.\n";
+            return;
+        }
+        const double sendValue = menuNumber == 1 ? 0 : fInput::getValue("Enter the value to send:\n");
         // Sending nodes
         if (!firstList->sendNodesTo(*secondList, menuNumber == 1, sendValue)) {
             cout << "Send failed.\n";
             return;
         }
         // Sent nodes deletion
-        bool deleteSent = (fInput::getYesNo("Do you want to delete sent nodes from sender list?: (y/n)\n") == "y");
-        if (deleteSent) (menuNumber == 1) ? firstList->resetList(true) : firstList->deleteNodesWithValue(true, sendValue);
+        const bool deleteSent = fInput::getYesNo("Do you want to delete sent nodes from sender list?: (y/n)\n") == "y";
+        if (deleteSent) menuNumber == 1 ? firstList->resetList(true) : firstList->deleteNodesWithValue(true, sendValue);
         cout << "Requested nodes sent" << (deleteSent ? ", and deleted from sender list.\n" : ".\n");
     }
 
     // Merges 2 lists in different styles
     static void listMerger(System& system) {
-        List* firstList = system.listSelector(true);
+        List* const firstList = system.listSelector(true);
         if (!firstList) return;
-        List* secondList = system.listSelectorSecond(firstList);
+        List* const secondList = system.listSelectorSecond(firstList);
         cout<< "\nHow do you want to merge?\n\n"
             << "\t1. Merge to new list (\"" << firstList->getName() << "\" nodes first)\n"
             << "\t2. Merge to new list (\"" << secondList->getName() << "\" nodes first)\n"
             << "\t3. Merge to new list and sort\n"
             << "\t4. Merge to \"" << firstList->getName() << "\" and delete \"" << secondList->getName() << "\"\n"
             << "\t5. Merge to \"" << secondList->getName() << "\" and delete \"" << firstList->getName() << "\"\n\n";
-        unsigned int menuNumber = fInput::getUInt(false, "Enter corresponding number:\n", 5);
+        const unsigned int menuNumber = fInput::getUInt(true, "Enter corresponding number, or 0 to cancel:\n", 5);
+        if (menuNumber == 0) {
+            cout << "Merge canceled.\n";
+            return;
+        }
         cout << "Starting merge..." << endl;
-        List* mergedList;
         if (menuNumber <= 3) {
             // New list creation
-            mergedList = system.listCreator(true);
+            List* const mergedList = system.listCreator(true);
             if (!mergedList) goto fail;
             // Merging to new list
             if (menuNumber == 1) {
-                if (!firstList->sendNodesTo(*mergedList)) goto fail_dl;
-                if (!secondList->sendNodesTo(*mergedList)) goto fail_dl;
+                if (!firstList->sendNodesTo(*mergedList) || !secondList->sendNodesTo(*mergedList)) goto fail_dl;
             } else {
-                if (!secondList->sendNodesTo(*mergedList)) goto fail_dl;
-                if (!firstList->sendNodesTo(*mergedList)) goto fail_dl;
+                if (!secondList->sendNodesTo(*mergedList) || !firstList->sendNodesTo(*mergedList)) goto fail_dl;
                 if (menuNumber == 3) mergedList->sortList(true);
             }
             cout << "Merged list \"" << mergedList->getName() << "\" created from lists \"" << firstList->getName() << "\" and \"" << secondList->getName() << "\".\n";
@@ -1205,6 +1184,8 @@ class ListUtilities {
                 system.listDeleter(true, secondList->getName());
                 cout << "Original lists deleted.\n";
             }
+            return;
+            fail_dl: system.listDeleter(true, mergedList->getName());
         } else {
             if (menuNumber == 4) {
                 if (!secondList->sendNodesTo(*firstList)) goto fail;
@@ -1215,16 +1196,15 @@ class ListUtilities {
                 system.listDeleter(true, firstList->getName());
                 cout << "Merged both lists to \"" << secondList->getName() << "\".\n";
             }
+            return;
         }
-        return;
-        fail_dl: system.listDeleter(true, mergedList->getName());
         fail: cout << "Merge failed.\n";
     }
 
     static void listDuplicator(System& system) {
-        List* firstList = system.listSelector();
+        const List* const firstList = system.listSelector();
         if (!firstList) return;
-        List* dupList = system.listCreator(true);
+        List* const dupList = system.listCreator(true);
         if (!dupList) goto fail;
         if (!firstList->sendNodesTo(*dupList)) goto fail_dl;
         cout << "List \"" << dupList->getName() << "\" created as duplicate of \"" << firstList->getName() << "\".\n";
@@ -1236,7 +1216,7 @@ class ListUtilities {
 };
 
 // Manages application lifetime.
-// Displays menus and calls corresponding System and List operations.
+// Displays menus and calls corresponding System, List and ListUtilities operations.
 class Operator {
 
     System& system;
@@ -1290,7 +1270,7 @@ class Operator {
                 case 15: list.insertNode(); break;
                 case 16: list.insertNode(true); break;
                 case 17: list.insertNode(false, true); break;
-                case 18: list.insertAtSortedList(); break;
+                case 18: list.insertNodeAtSortedList(); break;
                 case 19: list.updateNode(); break;
                 case 20: list.deleteNodeAtLocation(); break;
                 case 21: list.deleteNodesWithValue(); break;
