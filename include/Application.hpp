@@ -24,7 +24,7 @@ class Application {
     // Multi-state-ready Settings
     std::array<std::pair<std::string_view, unsigned int>, 4> settings = {{
         {"Auto Load", 0},
-        {"Auto Save", 0},
+        {"Auto Save", 1},
         {"Partial Load", 0},
         {"Partial Save", 0}
     }};
@@ -156,14 +156,14 @@ class Application {
 
     };
 
-    // Loads the vault using the "Partial Load" setting unless 'ignoreLoadPolicy' is true.
-    // Returns the load report; MLLM exceptions are propagated, while other exceptions produce a Fail result.
+    // Loads the vault according to the "Partial Load" setting unless 'ignorePartialPolicy' is true.
+    // Returns the load report; MLLM exceptions are propagated, while other standard exceptions produce a Fail result.
     LoadReport loadVault(bool ignorePartialPolicy);
 
     enum class SaveResult : unsigned char {Fail, F_Open, F_Write, F_Close, F_Rename, S_Partial, S_Full};
 
-    // Saves the vault using the "Partial Save" setting unless 'ignoreSavePolicy' is true.
-    // Returns the save result; exceptions produce a Fail result.
+    // Saves the vault according to the "Partial Save" setting unless 'ignorePartialPolicy' is true.
+    // Returns the save result; standard exceptions produce a Fail result.
     SaveResult saveVault(bool ignorePartialPolicy) const noexcept;
 
 };

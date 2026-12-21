@@ -15,17 +15,15 @@ class Vault;
 namespace Persistence {
 
     // Loads 'settings' from the settings file. Returns success status.
-    // Failure-atomic; loads into a temporary container first, to reject files that are empty, invalidly formatted, or contain unknown/duplicate/missing key or invalid/out-of-range value.
+    // Failure-atomic; loads into a temporary container first, rejecting empty or invalidly formatted files, unknown, duplicate or missing keys, and invalid or out-of-range values.
     template <std::size_t N>
     bool loadSettings(std::array<std::pair<std::string_view, unsigned int>, N>& settings);
-
     extern template bool loadSettings<4>(std::array<std::pair<std::string_view, unsigned int>, 4>&);
 
     // Saves 'settings' to the settings file. Returns success status.
     // Failure-atomic; writes to a temporary file before replacing the current settings file.
     template <std::size_t N>
     bool saveSettings(const std::array<std::pair<std::string_view, unsigned int>, N>& settings);
-
     extern template bool saveSettings<4>(const std::array<std::pair<std::string_view, unsigned int>, 4>&);
 
     // Reports load result and error counts.
@@ -73,7 +71,7 @@ namespace Persistence {
     };
 
     // Loads 'vault' from the save file and returns the load report.
-    // Failure-atomic when 'rejectPartial' is true. Fault-tolerant otherwise; the successfully parsed subset will replace current Vault. Either way, loads into a temporary Vault first.
+    // Failure-atomic when 'rejectPartial' is true. Fault-tolerant otherwise; the successfully parsed subset will replace the current vault. Either way, non-empty save files are loaded into a temporary Vault first.
     LoadReport loadVault(Vault& vault, bool rejectPartial);
 
     // Returns the name of the save file.
@@ -84,7 +82,7 @@ namespace Persistence {
 
     enum class SaveResult : unsigned char {F_Open, F_Write, F_Close, F_Rename, S_Partial, S_Full};
 
-    // Saves 'vault' to the save file and returns the save result.
+    // Saves 'vault' to the save file using shortest-round-trip decimal representations and returns the save result.
     // Failure-atomic when 'rejectPartial' is true. Otherwise, partial data may be saved. Either way, writes to a temporary file before replacing the current save file.
     SaveResult saveVault(const Vault& vault, bool rejectPartial);
 

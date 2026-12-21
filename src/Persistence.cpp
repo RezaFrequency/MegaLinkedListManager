@@ -4,6 +4,7 @@
 
 #include "../include/fInput.hpp"
 #include "../include/List.hpp"
+#include "../include/ValueFormat.hpp"
 #include "../include/Vault.hpp"
 
 #include <array>
@@ -11,9 +12,7 @@
 #include <exception>
 #include <filesystem>
 #include <fstream>
-#include <iomanip>
 #include <iostream>
-#include <limits>
 #include <memory>
 #include <new>
 #include <optional>
@@ -27,6 +26,27 @@ namespace {
     constexpr const char* settingstmp = "MLLM_settings.tmp";
     constexpr const char* savecsv = "MLLM_vault.csv";
     constexpr const char* savetmp = "MLLM_vault.tmp";
+
+    // Removes a file on scope exit unless dismissed.
+    class FileGuard {
+
+        std::filesystem::path path;
+        bool dismissed = false;
+
+        public:
+
+        explicit FileGuard(const char* filePath) : path(filePath) {}
+        ~FileGuard() {
+            if (dismissed) return;
+            std::error_code ec;
+            std::filesystem::remove(path, ec);
+        }
+        FileGuard(const FileGuard&) = delete;
+        FileGuard& operator=(const FileGuard&) = delete;
+
+        void dismiss() noexcept { dismissed = true; }
+
+    };
 }
 
 template <std::size_t N>
@@ -45,9 +65,10 @@ bool Persistence::loadSettings(std::array<std::pair<std::string_view, unsigned i
     std::array<bool, N> seen = {};
     std::string line;
     unsigned int settingValue;
-    std::size_t itemsCount = 0;
+    std::size_t settingCount = 0;
 
     while (fInput::getline(saveFile, line)) {
+        if (line.ends_with('\r')) line.pop_back();
         const std::string::size_type commaPtr = line.find(',');
         if (commaPtr == std::string::npos) return false;
         const std::string_view setting = {line.data(), commaPtr};
@@ -61,50 +82,43 @@ bool Persistence::loadSettings(std::array<std::pair<std::string_view, unsigned i
         if (!fInput::isUnsigned(std::string_view{line}.substr(commaPtr + 1), settingValue) || settingValue > 1) return false;
         tempValues[index] = settingValue;
         seen[index] = true;
-        ++itemsCount;
+        ++settingCount;
     }
-    if (itemsCount != N) return false;
+    if (settingCount != N) return false;
 
     for (std::size_t i = 0; i < N; ++i) settings[i].second = tempValues[i];
     return true;
 }
-
 template bool Persistence::loadSettings<4>(std::array<std::pair<std::string_view, unsigned int>, 4>&);
 
 template <std::size_t N>
 bool Persistence::saveSettings(const std::array<std::pair<std::string_view, unsigned int>, N>& settings) {
-    std::error_code ec;
-    auto badSave = [&ec]() {
-        std::filesystem::remove(settingstmp, ec);
-        return false;
-    };
+    FileGuard tempFileGuard(settingstmp);
 
     std::ofstream tempFile(settingstmp);
-    if (!tempFile.is_open()) return badSave();
+    if (!tempFile.is_open()) return false;
 
     for (const auto& [name, value] : settings) {
         tempFile << name << ',' << value << std::endl;
-        if (!tempFile) {
-            tempFile.close();
-            return badSave();
-        }
+        if (!tempFile) return false;
     }
 
     tempFile.close();
-    if (!tempFile) return badSave();
+    if (!tempFile) return false;
 
+    std::error_code ec;
     std::filesystem::rename(settingstmp, settingscsv, ec);
-    if (ec) return badSave();
+    if (ec) return false;
+    tempFileGuard.dismiss(); /* Redundant after a successful rename, but explicitly dismisses the guard */
     return true;
 }
-
 template bool Persistence::saveSettings<4>(const std::array<std::pair<std::string_view, unsigned int>, 4>&);
 
 Persistence::LoadReport Persistence::loadVault(Vault& vault, bool rejectPartial) {
     using enum LoadReport::Result;
     LoadReport report;
     std::error_code ec;
-    auto withResult = [&report](LoadReport::Result r) {
+    auto withResult = [&report](LoadReport::Result r) noexcept {
         report.setResult(r);
         return report;
     };
@@ -117,7 +131,8 @@ Persistence::LoadReport Persistence::loadVault(Vault& vault, bool rejectPartial)
 
     // Opening the save file
     std::ifstream saveFile(savecsv);
-    if (!saveFile.is_open()) return withResult(F_Open);
+    if (!saveFile.is_open())
+        return withResult(F_Open);
     else {
         auto fileSize = std::filesystem::file_size(savecsv, ec);
         if (ec) return withResult(F_FS_Size);
@@ -151,7 +166,7 @@ Persistence::LoadReport Persistence::loadVault(Vault& vault, bool rejectPartial)
         // Loading the list nodes
         line.erase(0, commaPtr + 1);
         line += ',';
-        auto isSuccessful = [](List::InsertResult r) { using enum List::InsertResult; return (r == S_End || r == S_Empty); };
+        auto isSuccessful = [](List::InsertResult r) noexcept { using enum List::InsertResult; return (r == S_End || r == S_Empty); };
         for (std::string::size_type valuePtr = 0; (commaPtr = line.find(',', valuePtr)) != std::string::npos; valuePtr = commaPtr + 1) {
             std::string token = line.substr(valuePtr, commaPtr - valuePtr);
             double value;
@@ -192,38 +207,34 @@ std::optional<bool> Persistence::saveFileExists() noexcept {
 
 Persistence::SaveResult Persistence::saveVault(const Vault& vault, bool rejectPartial) {
     using enum SaveResult;
-    std::error_code ec;
-    auto badSave = [&ec](SaveResult e) {
-        std::filesystem::remove(savetmp, ec);
-        return e;
-    };
+    FileGuard tempFileGuard(savetmp);
 
     std::ofstream tempFile(savetmp);
-    if (!tempFile.is_open()) return badSave(F_Open);
+    if (!tempFile.is_open()) return F_Open;
 
     // Saving to temporary file
+    std::string buffer;
     bool saveError = false;
-    tempFile << std::fixed << std::setprecision(std::numeric_limits<double>::max_digits10);
-    vault.visitLists([&tempFile, &saveError](std::string_view name, const List* list) {
+    vault.visitLists([&tempFile, &saveError, &buffer](std::string_view name, const List* list) {
         tempFile << name;
-        for (const auto& value : *list) tempFile << ',' << value;
+        for (const auto& value : *list) tempFile << ',' << ValueFormat::format(value, buffer);
         tempFile << std::endl;
-        if (!tempFile) {
-            saveError = true;
-            return false;
-        }
-        return true;
+        if (!tempFile.fail()) return true;
+        saveError = true;
+        return false;
     });
 
     tempFile.close();
-    if (saveError && rejectPartial) return badSave(F_Write);
+    if (saveError && rejectPartial) return F_Write;
     if (!tempFile && !saveError) {
-        if (rejectPartial) return badSave(F_Close);
+        if (rejectPartial) return F_Close;
         saveError = true;
     }
 
     // Replacing the current save file with the temporary file
+    std::error_code ec;
     std::filesystem::rename(savetmp, savecsv, ec);
-    if (ec) return badSave(F_Rename);
+    if (ec) return F_Rename;
+    tempFileGuard.dismiss(); /* Redundant after a successful rename, but explicitly dismisses the guard */
     return saveError ? S_Partial : S_Full;
 }

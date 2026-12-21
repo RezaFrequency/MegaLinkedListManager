@@ -17,7 +17,7 @@ class Operator {
 
     Application& app;
 
-    // Initializes the UI and loads persisted application state.
+    // Loads persisted application state.
     Operator();
 
     Operator(const Operator&) = delete;
@@ -25,8 +25,6 @@ class Operator {
 
     using NamedList     = std::pair<std::string, List*>;
     using NamedListView = std::pair<std::string_view, const List*>;
-
-    // ==== Private UI Helpers ====
 
     bool isEmpty(NamedListView nl) const;
 
@@ -39,7 +37,6 @@ class Operator {
     void printNodeCount(NamedListView nl) const;
 
     enum class Stat : bool {Sum, Average};
-
     void printSumOrAverage(NamedListView nl, Stat which) const;
 
     enum class Extreme : bool {Lowest, Highest};
@@ -57,10 +54,11 @@ class Operator {
     void reverseListPerformer(const NamedList& nl);
 
     enum class InsertAt : unsigned char {Beginning, End, Location};
-
     void insertNodeAfterPerformer(const NamedList& nl, InsertAt which = InsertAt::Location);
 
     void insertNodeAtSortedListPerformer(const NamedList& nl);
+
+    void insertNodeRangePerformer(const NamedList& nl);
 
     void updateNodePerformer(const NamedList& nl);
 
@@ -88,9 +86,10 @@ class Operator {
     std::string getNewListName() const;
 
     // Creates a list and optionally initializes it.
+    // Non-atomic; a failed initialization leaves the newly created list.
     void createListPerformer();
 
-    // Initializes list with a user-selected number of nodes.
+    // Initializes an empty list with a user-selected number of nodes.
     // Failure-atomic; restores empty state if any allocation failure occurs.
     void initializeList(std::string_view name, List& list);
 
@@ -105,11 +104,11 @@ class Operator {
 
     void saveVaultPerformer();
 
-    // Copies all nodes, or all nodes with a specific value to another list, and optionally deletes the copied nodes from the source list.
-    // Failure-atomic; if copying fails, the receiver list is restored to its original state.
-    void nodeSender();
+    // Copies all nodes, nodes with a specific value, or a range of nodes to another list, and optionally deletes the copied nodes from the source list.
+    // Failure-atomic; if copying fails, the destination list is restored to its original state.
+    void nodeCopier();
 
-    // Merges two lists in different styles.
+    // Merges two lists into a new list or an existing list.
     // Failure-atomic; if merging fails, the newly created merged list is deleted, or the target list is restored to its original state.
     void listMerger();
 
@@ -121,7 +120,7 @@ class Operator {
     void listMenu(NamedList& list);
 
     // Displays the multi-list operations menu and calls the selected operation.
-    void MultiListOperationsMenu();
+    void multiListOperationsMenu();
 
     // Displays settings menu and changes settings.
     void settingsMenu();

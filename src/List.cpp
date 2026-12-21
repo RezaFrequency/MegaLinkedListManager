@@ -3,12 +3,48 @@
 #include "../include/List.hpp"
 
 #include <cmath>
+#include <limits>
 #include <new>
 #include <optional>
 #include <utility>
 
+namespace {
+    // Uses Neumaier compensation with long double arithmetic to reduce rounding error during accumulation.
+    class Accumulator {
+
+        long double sum = 0, correction = 0;
+
+        public:
+
+        // Adds 'value' to sum. Returns false if an intermediate result becomes non-finite.
+        bool add(double value) noexcept {
+            const long double x = static_cast<long double>(value);
+            if (!std::isfinite(x)) return false;
+            const long double nextSum = sum + x;
+            if (!std::isfinite(nextSum)) return false;
+            const long double nextCorrection = correction + (std::fabs(sum) >= std::fabs(x) ? (sum - nextSum) + x : (x - nextSum) + sum);
+            if (!std::isfinite(nextCorrection)) return false;
+
+            sum = nextSum;
+            correction = nextCorrection;
+            return true;
+        }
+
+        // Returns the corrected accumulated sum.
+        long double total() const noexcept { return sum + correction; }
+
+    };
+
+    // Returns whether 'value' is finite and within the finite range of double.
+    bool finiteDouble(long double value) noexcept {
+        constexpr long double maxDouble = static_cast<long double>(std::numeric_limits<double>::max());
+        return (std::isfinite(value) && value <= maxDouble && value >= -maxDouble);
+    }
+}
+
 std::pair<List::CreateNodeResult, List::Node*> List::createNode(double value) const noexcept {
     using enum CreateNodeResult;
+    if (!std::isfinite(value)) return {F_NonFinite, nullptr};
     if (nodeCount == maxSize()) return {F_Full, nullptr};
     try {
         return {Success, new Node{value}};
@@ -120,19 +156,37 @@ List& List::operator+=(List&& other) {
     return *this;
 }
 
-std::optional<List::size_type> List::copyNodesTo(List& target, std::optional<double> sendValue) const noexcept {
-    if (this == &target || (!sendValue && target.nodeCount > target.maxSize() - nodeCount)) return std::nullopt;
-    size_type sentNodes = 0;
+std::optional<List::size_type> List::copyNodesTo(List& target, std::optional<double> copyValue) const noexcept {
+    if (this == &target || (copyValue && !std::isfinite(*copyValue))) return std::nullopt;
+    if (!copyValue && target.nodeCount > target.maxSize() - nodeCount) return std::nullopt;
+    size_type copiedCount = 0;
     using enum InsertResult;
     for (const auto& value : *this) {
-        if (sendValue && value != *sendValue) continue;
+        if (copyValue && value != *copyValue) continue;
         if (auto r = target.insertNodeAfter(target.nodeCount, value); r != S_End && r != S_Empty) {
-            target.deleteNodeAtLocation(target.nodeCount - sentNodes + 1, sentNodes);
+            target.deleteNodesAtLocation(target.nodeCount - copiedCount + 1, copiedCount);
             return std::nullopt;
         }
-        ++sentNodes;
+        ++copiedCount;
     }
-    return sentNodes;
+    return copiedCount;
+}
+
+std::optional<List::size_type> List::copyRangeTo(List& target, size_type first, size_type last) const noexcept {
+    if (this == &target || first == 0 || last > nodeCount || first > last) return std::nullopt;
+    const size_type rangeCount = last - first + 1;
+    if (target.nodeCount > target.maxSize() - rangeCount) return std::nullopt;
+    const_iterator it = cbegin();
+    for (size_type i = 1; i < first; ++i, ++it);
+    size_type copiedCount = 0;
+    using enum InsertResult;
+    for (; copiedCount < rangeCount; ++it, ++copiedCount) {
+        if (auto r = target.insertNodeAfter(target.nodeCount, *it); r != S_End && r != S_Empty) {
+            target.deleteNodesAtLocation(target.nodeCount - copiedCount + 1, copiedCount);
+            return std::nullopt;
+        }
+    }
+    return copiedCount;
 }
 
 void List::clearList() noexcept {
@@ -148,19 +202,20 @@ void List::clearList() noexcept {
 
 std::optional<double> List::getSum() const noexcept {
     if (empty()) return std::nullopt;
-    double sum = 0;
-    for (const auto& value : *this) {
-        sum += value;
-        if (!std::isfinite(sum)) return std::nullopt;
-    }
-    return sum;
+    Accumulator accumulator;
+    for (const auto& value : *this) if (!accumulator.add(value)) return std::nullopt;
+    const long double result = accumulator.total();
+    if (finiteDouble(result)) return static_cast<double>(result);
+    return std::nullopt;
 }
 
 std::optional<double> List::getAverage() const noexcept {
     if (empty()) return std::nullopt;
-    const std::optional<double> sum = getSum();
-    if (!sum) return std::nullopt;
-    return *sum / static_cast<double>(nodeCount);
+    Accumulator accumulator;
+    for (const auto& value : *this) if (!accumulator.add(value)) return std::nullopt;
+    const long double result = accumulator.total() / static_cast<long double>(nodeCount);
+    if (finiteDouble(result)) return static_cast<double>(result);
+    return std::nullopt;
 }
 
 std::optional<std::pair<double, List::size_type>> List::getExtremeValue(Extreme which) const noexcept {
@@ -179,6 +234,7 @@ std::optional<std::pair<double, List::size_type>> List::getExtremeValue(Extreme 
 }
 
 std::optional<std::pair<List::const_iterator, List::size_type>> List::searchList(const_iterator from, double value) const noexcept {
+    if (!std::isfinite(value)) return std::nullopt;
     auto it = from;
     size_type i = 0;
     if (sorted) {
@@ -192,8 +248,8 @@ std::optional<std::pair<List::const_iterator, List::size_type>> List::searchList
 
 void List::sortList() noexcept {
     if (sorted) return;
-    // anomaly: A logical value which indicates if any out-of-order value exists in the list.
-    // Also utilized as a part of the optimized sorted status tracking logic, in List::[reverseList(), updateNode(), deleteNodeAtLocation(), deleteNodesWithValue()]
+    // anomaly: A logical value indicating whether an out-of-order adjacent pair has been found.
+    // Also used to maintain sorted status in reverse, update, and delete operations.
     bool anomaly;
     do {
         // Setting anomaly to false before each pass
@@ -204,7 +260,7 @@ void List::sortList() noexcept {
         while (ptr) {
             // Finding the first sorted sequence
             Node* a = ptr;
-            while (ptr->link && ptr->info <= ptr->link->info) ptr = ptr->link;
+            for (; ptr->link && ptr->info <= ptr->link->info; ptr = ptr->link);
             Node* aTail = ptr;
             // Checking if another sorted sequence exists
             Node* b = ptr->link;
@@ -219,7 +275,7 @@ void List::sortList() noexcept {
             ptr->link = nullptr;
             // Finding the second sorted sequence
             ptr = b;
-            while (ptr->link && ptr->info <= ptr->link->info) ptr = ptr->link;
+            for (; ptr->link && ptr->info <= ptr->link->info; ptr = ptr->link);
             Node* bTail = ptr;
             // Preserving the unprocessed nodes of the pass
             Node* next = ptr->link;
@@ -268,9 +324,10 @@ List::InsertResult List::insertNodeAfter(size_type locIndex, double value) noexc
     // New node creation
     const auto [result, newNode] = createNode(value);
     switch (result) {
-        case CreateNodeResult::F_Full: return F_Full;
-        case CreateNodeResult::F_BadAlloc: return F_BadAlloc;
-        case CreateNodeResult::Success: break;
+        case CreateNodeResult::F_NonFinite: return F_NonFinite;
+        case CreateNodeResult::F_Full:      return F_Full;
+        case CreateNodeResult::F_BadAlloc:  return F_BadAlloc;
+        case CreateNodeResult::Success:     break;
     }
     // Insertion into empty list
     if (empty()) {
@@ -309,9 +366,10 @@ List::SortedInsertResult List::insertNodeAtSortedList(double value) noexcept {
     // New node creation
     const auto [result, newNode] = createNode(value);
     switch (result) {
-        case CreateNodeResult::F_Full: return F_Full;
-        case CreateNodeResult::F_BadAlloc: return F_BadAlloc;
-        case CreateNodeResult::Success: break;
+        case CreateNodeResult::F_NonFinite: return F_NonFinite;
+        case CreateNodeResult::F_Full:      return F_Full;
+        case CreateNodeResult::F_BadAlloc:  return F_BadAlloc;
+        case CreateNodeResult::Success:     break;
     }
     // Insertion
     if (empty())
@@ -332,8 +390,10 @@ List::SortedInsertResult List::insertNodeAtSortedList(double value) noexcept {
     return Success;
 }
 
-void List::updateNode(size_type locIndex, double newValue) noexcept {
-    if (locIndex == 0 || locIndex > nodeCount) return;
+List::UpdateResult List::updateNode(size_type locIndex, double newValue) noexcept {
+    using enum List::UpdateResult;
+    if (!std::isfinite(newValue)) return F_NonFinite;
+    if (locIndex == 0 || locIndex > nodeCount) return F_BadParam;
     // Updating + Sorted status tracking
     Node* loc = head;
     double prevValue;
@@ -356,9 +416,10 @@ void List::updateNode(size_type locIndex, double newValue) noexcept {
         }
         sorted = !anomaly;
     }
+    return Success;
 }
 
-void List::deleteNodeAtLocation(size_type locIndex, size_type deleteCount) noexcept {
+void List::deleteNodesAtLocation(size_type locIndex, size_type deleteCount) noexcept {
     if (locIndex == 0 || locIndex > nodeCount || deleteCount == 0 || deleteCount > nodeCount - locIndex + 1) return;
     // Deletion + Sorted status tracking
     Node* ptr = head; /* Pointer to the node before the to-be-deleted nodes */
@@ -397,7 +458,7 @@ void List::deleteNodeAtLocation(size_type locIndex, size_type deleteCount) noexc
 }
 
 List::size_type List::deleteNodesWithValue(double value) noexcept {
-    if (empty()) return 0;
+    if (!std::isfinite(value) || empty()) return 0;
     // Deletion of head nodes
     size_type deleteCount = 0;
     Node* ptr = head;

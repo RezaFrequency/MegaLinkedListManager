@@ -37,9 +37,8 @@ namespace {
                 case CTRL_BREAK_EVENT:
                     controlEventDelivered.store(true, std::memory_order_relaxed);
                     return TRUE;
-                default:
-                    return FALSE;
             }
+            return FALSE;
         }
 
     #endif

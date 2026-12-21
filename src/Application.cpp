@@ -27,8 +27,8 @@ namespace {
             case F_Rename:  return Application::SaveResult::F_Rename;
             case S_Partial: return Application::SaveResult::S_Partial;
             case S_Full:    return Application::SaveResult::S_Full;
-            default:        return Application::SaveResult::Fail;
         }
+        return Application::SaveResult::Fail;
     }
 
     // Converts the result of a Persistence load report to that of an Application load report, preserving the abstraction boundary.
@@ -43,8 +43,8 @@ namespace {
             case S_EmptyFile: return Application::LoadReport::Result::S_EmptyFile;
             case S_Partial:   return Application::LoadReport::Result::S_Partial;
             case S_Full:      return Application::LoadReport::Result::S_Full;
-            default:          return Application::LoadReport::Result::Fail;
         }
+        return Application::LoadReport::Result::Fail;
     }
 }
 

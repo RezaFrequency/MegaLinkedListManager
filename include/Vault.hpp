@@ -15,8 +15,8 @@ class List;
 // Owns List objects by name.
 // Provides insertion, deletion, renaming, lookup, and visitation.
 class Vault {
-    
-    // std::map with a transparent comparator; allowing heterogeneous lookups, to avoid temporary std::string constructions.
+
+    // std::map using a transparent comparator for heterogeneous lookup without constructing temporary std::string objects.
     std::map<std::string, std::unique_ptr<List>, std::less<>> vault;
     
     public:

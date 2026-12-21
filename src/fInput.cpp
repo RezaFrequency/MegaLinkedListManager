@@ -6,13 +6,14 @@
 #include "../include/Signal.hpp"
 
 #include <cctype>
-#include <cmath>
+#include <charconv>
 #include <concepts>
 #include <cstddef>
 #include <iostream>
 #include <limits>
 #include <string>
 #include <string_view>
+#include <system_error>
 
 namespace {
     // Shared input buffer, reusing allocated capacity between input operations.
@@ -37,48 +38,51 @@ bool fInput::getline(std::istream& is, std::string& s) {
 }
 
 bool fInput::isNumber(std::string_view s, double& result) noexcept {
-    if (s.empty()) return false;
-    std::string_view::size_type i = (s[0] == '+' || s[0] == '-') ? 1 : 0;
-    if (i == s.size() || s.back() == '.' || s[i] == '.') return false;
-    if (s[i] == '0' && s.size() - i > 1 && s[i+1] != '.') return false;
-    double whole = 0, frac = 0, factor = 0.1;
-    bool dotSeen = false;
-    for (; i < s.size(); ++i) {
-        if (isdigit(static_cast<unsigned char>(s[i]))) {
-            const unsigned int digit = static_cast<unsigned int>(s[i] - '0');
-            if (!dotSeen) {
-                if (whole > std::numeric_limits<double>::max() / 10) return false;
-                whole = whole * 10 + digit;
-            } else {
-                if (factor < std::numeric_limits<double>::min() * 10) continue;
-                frac += digit * factor;
-                factor *= 0.1;
-            }
-        } else if (s[i] == '.') {
-            if (dotSeen) return false;
-            dotSeen = true;
-        } else return false;
+    if (s.empty()) return false; /* Rejecting empty input */
+    const auto isDigit = [](char c) noexcept { return (c >= '0' && c <= '9'); };
+    std::string_view::size_type i = 0;
+    const bool hasLeadingPlus = (s[i] == '+'); /* To accept leading plus sign */
+    if (((hasLeadingPlus || s[i] == '-') ? ++i : i) == s.size()) return false; /* Accepting signs + Rejecting solo signs */
+    bool significandIsZero = true; /* To reject nonzero underflows */
+    // Validating the integer part of the significand
+    if (s[i] != '.') {
+        if (!isDigit(s[i])) return false; /* Rejection if the first character of the integer part isn't a digit */
+        for (; i < s.size() && isDigit(s[i]); ++i) if (s[i] != '0') significandIsZero = false; /* Advancing i to end of the integer part */
     }
-    whole = (s[0] != '-') ? whole + frac : -(whole + frac);
-    if (!std::isfinite(whole)) return false;
-    result = whole;
+    // Validating the decimal point and the fractional part of the significand
+    if (i < s.size() && s[i] == '.') {
+        if (++i == s.size() || !isDigit(s[i])) return false; /* Rejecting trailing decimal point or a non-digit after it */
+        for (; i < s.size() && isDigit(s[i]); ++i) if (s[i] != '0') significandIsZero = false; /* Advancing i past fractional digits */
+    }
+    // Validating the optional exponent
+    if (i < s.size() && (s[i] == 'e' || s[i] == 'E')) {
+        if (++i < s.size() && (s[i] == '+' || s[i] == '-')) ++i; /* Accepting exponent signs */
+        if (i == s.size() || !isDigit(s[i])) return false; /* Rejection trailing exponent symbol or sign, or a non-digit after either one */
+        while (i < s.size() && isDigit(s[i])) ++i; /* Advancing i past exponent digits */
+    }
+    if (i != s.size()) return false; /* Rejecting extra characters */
+    // Input conversion + Remaining validations
+    double value;
+    if (std::from_chars(s.data() + (hasLeadingPlus ? 1 : 0), s.data() + s.size(), value).ec != std::errc{} /* Rejecting overflow and underflow */
+    || (value == 0 && !significandIsZero)) return false; /* Rejecting nonzero underflows */
+    // Assigning the result after validations
+    result = value;
     return true;
 }
 
 template <std::unsigned_integral T>
 bool fInput::isUnsigned(std::string_view s, T& result) noexcept {
     if (s.empty() || (s.size() > 1 && s[0] == '0')) return false;
-    T temp = 0;
+    T value = 0;
     for (std::string_view::size_type i = 0; i < s.size(); ++i) {
         if (!std::isdigit(static_cast<unsigned char>(s[i]))) return false;
         const T digit = static_cast<T>(s[i] - '0');
-        if (temp > (std::numeric_limits<T>::max() - digit) / 10) return false;
-        temp = temp * 10 + digit;
+        if (value > (std::numeric_limits<T>::max() - digit) / 10) return false;
+        value = value * 10 + digit;
     }
-    result = temp;
+    result = value;
     return true;
 }
-
 template bool fInput::isUnsigned<unsigned int>(std::string_view, unsigned int&) noexcept;
 template bool fInput::isUnsigned<std::size_t>(std::string_view, std::size_t&) noexcept;
 
@@ -86,7 +90,7 @@ bool fInput::cleanString(std::string& s) {
     if (s.empty()) return false;
     const std::string::size_type n = s.size();
     std::string::size_type first = 0;
-    while (first < n && std::isspace(static_cast<unsigned char>(s[first]))) ++first;
+    for (; first < n && std::isspace(static_cast<unsigned char>(s[first])); ++first);
     if (first == n) return false;
     for (std::string::size_type i = first; i < n; ++i) {
         unsigned char c = static_cast<unsigned char>(s[i]);
@@ -123,7 +127,11 @@ char fInput::getYesNo(std::string_view prompt) {
     if (!prompt.empty()) std::cout << prompt;
     while (true) {
         getline(inputBuffer);
-        if (inputBuffer == "y" || inputBuffer == "n") return inputBuffer.front();
+        if (inputBuffer.size() == 1) {
+            const char c = inputBuffer.front();
+            if (c == 'y' || c == 'Y') return 'y';
+            if (c == 'n' || c == 'N') return 'n';
+        }
         std::cout << "Invalid input. Enter y or n:\n";
     }
 }
@@ -139,15 +147,14 @@ double fInput::getValue(std::string_view prompt) {
 }
 
 template <std::unsigned_integral T>
-T fInput::getUnsigned(T min, std::string_view prompt, T max) {
+T fInput::getUnsigned(T min, std::string_view prompt, T max, bool allowZero) {
     if (!prompt.empty()) std::cout << prompt;
     T number;
     while (true) {
         getline(inputBuffer);
-        if (isUnsigned(inputBuffer, number) && number >= min && number <= max) return number;
-        std::cout << "Invalid input. Enter a valid positive integer" << ((min == 0) ? " or 0:\n" : ":\n");
+        if (isUnsigned(inputBuffer, number) && number <= max && (number >= min || (allowZero && number == 0))) return number;
+        std::cout << "Invalid input. Enter a valid positive integer" << ((min == 0 || allowZero) ? " or 0:\n" : ":\n");
     }
 }
-
-template unsigned int fInput::getUnsigned<unsigned int>(unsigned int, std::string_view, unsigned int);
-template std::size_t fInput::getUnsigned<std::size_t>(std::size_t, std::string_view, std::size_t);
+template unsigned int fInput::getUnsigned<unsigned int>(unsigned int, std::string_view, unsigned int, bool);
+template std::size_t fInput::getUnsigned<std::size_t>(std::size_t, std::string_view, std::size_t, bool);
