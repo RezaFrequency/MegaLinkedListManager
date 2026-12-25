@@ -2,7 +2,7 @@
 
 **Mega Linked List Manager (MLLM)** is a comprehensive C++20 console application designed for simultaneous management of multiple linked lists.
 
-It demonstrates the implementation of a custom linked list data structure with deliberate design choices, while showcasing advanced software engineering principles such as explicit resource ownership and lifetime management, failure-atomic operations and strong exception safety, algorithmically optimized operations, and more.
+It demonstrates the implementation of a custom linked list data structure with deliberate design choices, while showcasing advanced software engineering principles such as explicit resource ownership and lifetime management, failure-atomic operations and strong exception safety, and algorithm design and optimization.
 
 
 ## 🚀 Features
@@ -25,7 +25,7 @@ It demonstrates the implementation of a custom linked list data structure with d
 	- Nodes with a specific value
 	- All nodes
 - **Update:** Change the value of a node.
-- **Sort:** Sort nodes in acsending order.
+- **Sort:** Sort nodes in ascending order.
 - **Reverse:** Reverse the order of nodes in place.
 
 ### List Inspection and Analysis
@@ -56,11 +56,11 @@ It demonstrates the implementation of a custom linked list data structure with d
 
 ## 🛠️ Technical Implementation
 
-The implementation emphasizes modular design, modern C++ features and techniques, explicit resource ownership and lifetime management, failure-atomic operations and strong exception safety, performance and algorithmic optimizations, and more. The following sections describe the main design decisions and selected implementation techniques.
+The implementation emphasizes modular design, modern C++ features and techniques, explicit resource ownership and lifetime management, failure-atomic operations and strong exception safety, performance considerations, algorithm design and optimization, and more. The following sections describe the main design decisions and selected implementation techniques.
 
 ### 1. Architectural Design
 
-MLLM utilizes a **modular architecture** to separate responsibilities:
+MLLM utilizes a modular architecture to separate responsibilities:
 
 - **`Signal` namespace:** Manages POSIX signals and Windows console control events, recording their delivery for detection during console input.
 - **`fInput` namespace:** Manages console and file input, including acquisition, validation, and sanitization, and throws custom MLLM exceptions.
@@ -152,7 +152,7 @@ The `Persistence` namespace stores and retrieves vault data and application sett
 - **Fault-Tolerant Loading:** The loader continues processing valid entries when individual lines or lists contain errors. It skips malformed lines, later duplicate names, and lists with invalid node data, and reports counts for malformed lines, duplicate names, and allocation failures, with separate overflow indicators. The load result also distinguishes missing and empty files, filesystem query failures, file opening failures, rejected and accepted partial loads, and full success. An empty save file is treated as a successful empty load and clears the current vault.
 - **Manual and Automatic Persistence:** Manual saving asks for confirmation before overwriting an existing save file and if the save file's existence can't be determined, the user is asked whether to continue. Manual loading asks for confirmation before replacing a non-empty vault. `Auto Load` and `Auto Save` control loading lists at startup and saving them at shutdown, respectively. A missing save file causes automatic loading to fail.
 - **`Partial Load` and `Partial Save`:** These settings determine whether partial results are accepted during manual persistence operations. `Partial Load` allows successfully loaded lists to replace the current vault even when other entries are rejected because of invalid data or allocation failures. `Partial Save` permits the temporary file to replace the existing save file despite write or close errors, with a warning that the resulting file may be incomplete or corrupt. Automatic loading and saving always reject partial results.
-- **Settings Persistence and Validation:** Settings are saved through a temporary file, which replaces the existing settings file only after writing and closing succeed. An existing settings file is accepted only if it contains every expected key exactly once, with valid values within their allowed ranges. A missing settings file leaves the default settings in effect. The defaults are `Auto Load` off, `Auto Save` on, `Partial Load` off, and `Partial Save` off.
+- **Settings Persistence and Validation:** Settings are saved through a temporary file, which replaces the existing settings file only after writing and closing succeed. An existing settings file is accepted only if it contains every expected key exactly once, with valid values within their allowed ranges. A missing settings file leaves the default settings in effect, which are all off by default.
 
 ### 8. Input Validation
 
@@ -163,7 +163,7 @@ The `fInput` namespace provides a centralized input handling system for interact
 - **In-Place Input Sanitization:** Input is checked for printable characters before modification, then cleaned in place by removing leading and trailing whitespace and collapsing internal whitespace. Empty, all-whitespace, or invalid input is rejected without leaving a partially cleaned string.
 - **Numeric Parsing:** Numeric input is acquired as text, validated, and then parsed. Both parsers are failure-atomic and update their output parameters only after the entire input has passed validation.
 	- **General Value Parsing:** Accepts decimal and scientific notation forms, allowing an optional sign, leading zeros, and leading decimal point. It accepts finite normal and subnormal values, including signed zero, and rejects malformed syntax, non-finite spellings, overflow, and nonzero values that underflow to zero.
-	- **Unsigned Integer Parsing:** Only accepts an unsigned integer, rejects leading zeros, and detects type-specific overflow. The corresponding input getter enforces configurable minimum and maximum bounds, with an option to accept 0 even when the specified minimum is positive, supporting menu choices, indices, cancelations, and other non-negative blank.
+	- **Unsigned Integer Parsing:** Only accepts an unsigned integer, rejects leading zeros, and detects type-specific overflow. The corresponding input getter enforces configurable minimum and maximum bounds, with an option to accept 0 even when the specified minimum is positive, supporting menu choices, indices, cancelations, and other non-negative numeric inputs.
 - **Name Validation:** Names are sanitized before use, and commas are rejected to preserve the CSV field structure.
 - **Yes/No Input:** Accepts uppercase or lowercase `Y` and `N`, returning the lowercase equivalent.
 

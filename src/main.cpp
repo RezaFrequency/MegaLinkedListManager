@@ -23,7 +23,7 @@
 *   It also utilizes a modular architecture to separate responsibilities.
 */
 
-// v2.1.0.9
+// v2.1.1
 
 #include "../include/Signal.hpp"
 #include "../include/ExitCode.hpp"

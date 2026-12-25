@@ -441,7 +441,7 @@ void Operator::clearListPerformer(const NamedList& nl) {
 void Operator::about() const {
     std::cout << "\n"
         << "\t========================================================\n"
-        << "\t            Mega Linked List Manager v2.1.0\n"
+        << "\t            Mega Linked List Manager v2.1.1\n"
         << "\t          Copyright (C) 2026 M. Reza Saberi J.\n"
         << "\tThis application is free software, licensed under GPLv3.\n"
         << "\t       GitLab, Codeberg and GitHub: RezaFrequency\n"

@@ -24,7 +24,7 @@ class Application {
     // Multi-state-ready Settings
     std::array<std::pair<std::string_view, unsigned int>, 4> settings = {{
         {"Auto Load", 0},
-        {"Auto Save", 1},
+        {"Auto Save", 0},
         {"Partial Load", 0},
         {"Partial Save", 0}
     }};
