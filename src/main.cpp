@@ -23,7 +23,7 @@
 *   It also utilizes a modular architecture to separate responsibilities.
 */
 
-// v2.1.1
+// v2.2.0.1
 
 #include "../include/Signal.hpp"
 #include "../include/ExitCode.hpp"
@@ -48,18 +48,14 @@ int main() {
     try {
         Operator::getInstance().mainMenu();
         return ExitCode::Success;
-    } catch (const input_error&) {
-        std::cerr << "Input error detected. Exiting application.\n";
+    } catch (const input_error& e) {
+        std::cerr << e.what() << " detected. Exiting application.\n";
         return ExitCode::InputError;
-    } catch (const output_error&) {
-        std::cerr << "Output error detected. Exiting application.\n";
+    } catch (const output_error& e) {
+        std::cerr << e.what() << " detected. Exiting application.\n";
         return ExitCode::OutputError;
-    } catch (const signal_exception&) {
-        #ifndef _WIN32
-            std::cerr << "\rSignal detected. Exiting application.\n";
-        #else
-            std::cerr << "\rConsole control event detected. Exiting application.\n";
-        #endif
+    } catch (const signal_exception& e) {
+        std::cerr << '\r' << e.what() << " detected. Exiting application.\n";
         return ExitCode::SignalException;
     } catch (const mllm_exception& e) {
         std::cerr << e.what() << " detected. Exiting application.\n";

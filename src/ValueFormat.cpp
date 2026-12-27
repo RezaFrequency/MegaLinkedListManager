@@ -5,7 +5,7 @@
 #include <charconv>
 #include <system_error>
 
-std::string_view ValueFormat::format(double value, std::string& buffer) {
+std::string_view ValueFormat::shortestRoundTrip(double value, std::string& buffer) {
     if (buffer.size() < buffer.capacity()) buffer.resize(buffer.capacity());
     else if (buffer.empty()) buffer.resize(1);
     while (true) {

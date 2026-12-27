@@ -8,6 +8,7 @@
 #include "../include/ValueFormat.hpp"
 #include "../include/Application.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <iomanip>
 #include <iostream>
@@ -103,19 +104,33 @@ Operator::Operator() : app(Application::getInstance()) {
 
     // Loading settings
     if (!app.loadSettings()) {
-        std::cout << "\nLoading settings failed.\n";
+        std::cout << "\nLoading settings failed. Defaults will be used, and the vault starts empty.\n";
         return;
     }
 
     // Loading the vault when "Auto Load" is enabled.
-    if (auto autoLoad = app.getSetting("Auto Load"); autoLoad && *autoLoad != 0) {
-        using enum Application::LoadReport::Result;
-        switch (app.loadVault(true).getResult()) {
-            case F_NotFound:  std::cout << "\nAuto load failed; save file \"" << app.saveFileName() << "\" not found.\n"; break;
-            case S_EmptyFile:
-            case S_Full:      std::cout << "\nAuto load complete.\n"; break;
-            default:          std::cout << "\nAuto load failed.\n";
+    if (auto autoLoad = app.getSetting("Auto Load"); autoLoad) {
+        if (*autoLoad == 0)
+            std::cout << "\nAuto load is disabled";
+        else {
+            using enum Application::LoadReport::Result;
+            switch (app.loadVault(true).getResult()) {
+                case Fail:        std::cout << "\nAuto load failed"; break;
+                case F_FS_Exist:  std::cout << "\nUnable to check save file \"" << app.saveFileName() << "\" existence"; break;
+                case F_FS_Size:   std::cout << "\nUnable to check save file \"" << app.saveFileName() << "\" size"; break;
+                case F_Open:      std::cout << "\nUnable to open save file \"" << app.saveFileName() << '\"'; break;
+                case F_Partial:   std::cout << "\nEncountered issues during auto load. Attempt load to inspect the issues"; break;
+                case F_NotFound:  std::cout << "\nSave file \"" << app.saveFileName() << "\" not found"; break;
+                case S_EmptyFile: std::cout << "\nSave file \"" << app.saveFileName() << "\" is empty"; break;
+                case S_Partial:   /* Unreachable */
+                case S_Full: {
+                    const std::size_t count = app.vaultSize();
+                    std::cout << "\nAuto load complete. " << count << " list" << (count == 1 ? "" : "s") << " loaded.\n";
+                    return;
+                }
+            }
         }
+        std::cout << ". The vault starts empty.\n";
     }
 }
 
@@ -134,12 +149,12 @@ void Operator::printList(NamedListView nl) const {
 
     auto it = list->cbegin();
     std::string buffer;
-    std::cout << "\nVisualization of list \"" << name << "\":\n\n" << "[Node 1]: " << ValueFormat::format(*it, buffer) << " --> ";
+    std::cout << "\nVisualization of list \"" << name << "\":\n\n" << "[Node 1]: " << ValueFormat::shortestRoundTrip(*it, buffer) << " --> ";
     ++it;
     List::size_type node = 2;
     constexpr unsigned int nodesPerLine = 6;
     for (; it != list->cend(); ++it, ++node)
-        std::cout << '[' << node << "]: " << ValueFormat::format(*it, buffer) << " -->" << ((node % nodesPerLine != 0) ? ' ' : '\n');
+        std::cout << '[' << node << "]: " << ValueFormat::shortestRoundTrip(*it, buffer) << " -->" << ((node % nodesPerLine != 0) ? ' ' : '\n');
     std::cout << "Null\n" << std::endl;
 }
 
@@ -154,8 +169,8 @@ void Operator::printNodes(NamedListView nl) const {
     List::size_type node = 1;
     std::string buffer;
     for (auto it = list->cbegin(); it != list->cend(); ++it, ++node)
-        std::cout << "Node " << std::right << std::setw(ordinalWidth) << node
-            << " --> Address: " << it.address() << " --> Value: " << ValueFormat::format(*it, buffer) << '\n'; /* Show address to demonstrate DS */
+        std::cout << "Node " << std::right << std::setw(static_cast<int>(ordinalWidth)) << node
+            << " --> Address: " << it.address() << " --> Value: " << ValueFormat::shortestRoundTrip(*it, buffer) << '\n'; /* Show address to demonstrate DS */
     std::cout << std::endl;
 }
 
@@ -182,7 +197,7 @@ void Operator::printSumOrAverage(NamedListView nl, Stat which) const {
 
     std::string buffer;
     std::cout << ((list->size() == 1) ? "The sole node's value" : (printSum ? "Sum of nodes' values" : "Average of nodes' values"))
-        << " of list \"" << name << "\" is " << ValueFormat::format(*statValue, buffer) << ".\n";
+        << " of list \"" << name << "\" is " << ValueFormat::shortestRoundTrip(*statValue, buffer) << ".\n";
 }
 
 void Operator::printExtremeValue(NamedListView nl, Extreme which) const {
@@ -193,7 +208,7 @@ void Operator::printExtremeValue(NamedListView nl, Extreme which) const {
     const auto [extreme, occurrenceCount] = *list->getExtremeValue(listExtreme); /* getExtremeValue() always returns a value for a non-empty list */
 
     std::string buffer;
-    std::cout << ((which == Extreme::Lowest) ? "Low" : "High") << "est value is " << ValueFormat::format(extreme, buffer) << ". Number";
+    std::cout << ((which == Extreme::Lowest) ? "Low" : "High") << "est value is " << ValueFormat::shortestRoundTrip(extreme, buffer) << ". Number";
     if (occurrenceCount == 1)
         std::cout << " of the sole node containing this value: ";
     else
@@ -285,10 +300,10 @@ void Operator::insertNodeAfterPerformer(const NamedList& nl, InsertAt which) {
         case F_BadParam:  break;  /* Unreachable */
         case F_Full:      std::cout << "List can't have more nodes.\n"; break;
         case F_BadAlloc:  std::cout << "Memory allocation failed. Can't create node.\n"; break;
-        case S_Empty:     std::cout << "Node with value " << ValueFormat::format(newValue, buffer) << " inserted at empty list.\n"; break;
-        case S_Beginning: std::cout << "Node with value " << ValueFormat::format(newValue, buffer) << " inserted at beginning.\n"; break;
-        case S_Position:  std::cout << "Node with value " << ValueFormat::format(newValue, buffer) << " inserted after node " << locIndex << ".\n"; break;
-        case S_End:       std::cout << "Node with value " << ValueFormat::format(newValue, buffer) << " inserted at end.\n";
+        case S_Empty:     std::cout << "Node with value " << ValueFormat::shortestRoundTrip(newValue, buffer) << " inserted at empty list.\n"; break;
+        case S_Beginning: std::cout << "Node with value " << ValueFormat::shortestRoundTrip(newValue, buffer) << " inserted at beginning.\n"; break;
+        case S_Position:  std::cout << "Node with value " << ValueFormat::shortestRoundTrip(newValue, buffer) << " inserted after node " << locIndex << ".\n"; break;
+        case S_End:       std::cout << "Node with value " << ValueFormat::shortestRoundTrip(newValue, buffer) << " inserted at end.\n";
     }
 }
 
@@ -308,7 +323,7 @@ void Operator::insertNodeAtSortedListPerformer(const NamedList& nl) {
         case F_NotSorted: break;  /* Unreachable */
         case F_Full:      std::cout << "List can't have more nodes.\n"; break;
         case F_BadAlloc:  std::cout << "Memory allocation failed. Can't create node.\n"; break;
-        case Success:     std::cout << "Node with value " << ValueFormat::format(newValue, buffer) << " inserted at sorted list.\n";
+        case Success:     std::cout << "Node with value " << ValueFormat::shortestRoundTrip(newValue, buffer) << " inserted at sorted list.\n";
     }
 }
 
@@ -342,7 +357,7 @@ void Operator::insertNodeRangePerformer(const NamedList& nl) {
             std::string buffer;
             auto it = list->cbegin();
             for (List::size_type i = 0; i < locIndex; ++i, ++it);
-            for (List::size_type i = 0; i < targetCount; ++i, ++it) std::cout << (i == 0 ? "" : ", ") << ValueFormat::format(*it, buffer);
+            for (List::size_type i = 0; i < targetCount; ++i, ++it) std::cout << (i == 0 ? "" : ", ") << ValueFormat::shortestRoundTrip(*it, buffer);
             std::cout << ".\n";
         }
     } catch (const mllm_exception&) {
@@ -366,7 +381,7 @@ void Operator::updateNodePerformer(const NamedList& nl) {
     list->updateNode(locIndex, newValue);
 
     std::string buffer;
-    std::cout << "Value of node " << locIndex << " changed to " << ValueFormat::format(newValue, buffer) << ".\n";
+    std::cout << "Value of node " << locIndex << " changed to " << ValueFormat::shortestRoundTrip(newValue, buffer) << ".\n";
 }
 
 void Operator::deleteNodeAtLocationPerformer(const NamedList& nl) {
@@ -391,7 +406,7 @@ void Operator::deleteNodesWithValuePerformer(const NamedList& nl) {
 
     const double deleteValue = fInput::getValue("Enter value to delete (all nodes with this value will be deleted):\n");
     std::string buffer;
-    std::cout << "Are you sure you want to delete all nodes with value " << ValueFormat::format(deleteValue, buffer) << "?: (y/n)\n";
+    std::cout << "Are you sure you want to delete all nodes with value " << ValueFormat::shortestRoundTrip(deleteValue, buffer) << "?: (y/n)\n";
     if (fInput::getYesNo() == 'n') {
         std::cout << "Deletion canceled.\n";
         return;
@@ -399,7 +414,7 @@ void Operator::deleteNodesWithValuePerformer(const NamedList& nl) {
 
     const List::size_type deleteCount = list->deleteNodesWithValue(deleteValue);
 
-    std::cout << deleteCount << " node" << ((deleteCount == 1) ? "" : "s") << " with value " << ValueFormat::format(deleteValue, buffer) << " found and deleted.\n";
+    std::cout << deleteCount << " node" << ((deleteCount == 1) ? "" : "s") << " with value " << ValueFormat::shortestRoundTrip(deleteValue, buffer) << " found and deleted.\n";
 }
 
 void Operator::deleteNodeRangePerformer(const NamedList& nl) {
@@ -441,7 +456,7 @@ void Operator::clearListPerformer(const NamedList& nl) {
 void Operator::about() const {
     std::cout << "\n"
         << "\t========================================================\n"
-        << "\t            Mega Linked List Manager v2.1.1\n"
+        << "\t            Mega Linked List Manager v2.2.0\n"
         << "\t          Copyright (C) 2026 M. Reza Saberi J.\n"
         << "\tThis application is free software, licensed under GPLv3.\n"
         << "\t       GitLab, Codeberg and GitHub: RezaFrequency\n"
@@ -455,9 +470,50 @@ void Operator::printLists() const {
         return;
     }
 
-    std::cout << "\nAvailable Lists:\n";
-    app.visitLists([](std::string_view name, const List*) { std::cout << "\t\"" << name << "\"\n"; return true; });
-    std::cout << std::endl;
+    constexpr std::string_view nameHeading = "Name";
+    constexpr std::string_view nodeCountHeading = "Nodes";
+    constexpr std::string_view sortedHeading = "Sorted";
+    constexpr std::string_view sortedYes = "Yes";
+    constexpr std::string_view sortedNo = "No";
+
+    const auto originalFlags = std::cout.flags();
+
+    // Determining column widths to keep the overview aligned
+    std::size_t nameWidth = nameHeading.size(), nodeCountWidth = nodeCountHeading.size();
+    const std::size_t sortedWidth = std::max({sortedHeading.size(), sortedYes.size(), sortedNo.size()});
+    app.visitLists([&](std::string_view name, const List* list) {
+        if (name.size() > nameWidth) nameWidth = name.size();
+        std::size_t digits = 1;
+        for (List::size_type remaining = list->size(); remaining >= 10; remaining /= 10) ++digits;
+        if (digits > nodeCountWidth) nodeCountWidth = digits;
+        return true;
+    });
+
+    // Printing the column headings
+    std::cout << "\nAvailable Lists:\n\n\t"
+        << std::left  << std::setw(static_cast<int>(nameWidth)) << nameHeading << " | " 
+        << std::right << std::setw(static_cast<int>(nodeCountWidth)) << nodeCountHeading << " | " 
+        << std::left  << std::setw(static_cast<int>(sortedWidth)) << sortedHeading << '\n';
+
+    // Drawing the separator
+    std::cout << '\t';
+    for (std::size_t i = 0; i < nameWidth; ++i) std::cout << '-';
+    std::cout << "-|-";
+    for (std::size_t i = 0; i < nodeCountWidth; ++i) std::cout << '-';
+    std::cout << "-|-";
+    for (std::size_t i = 0; i < sortedWidth; ++i) std::cout << '-';
+    std::cout << '\n';
+
+    // Printing each list's name and metadata
+    app.visitLists([&](std::string_view name, const List* list) {
+        std::cout << '\t'
+            << std::left  << std::setw(static_cast<int>(nameWidth)) << name << " | " 
+            << std::right << std::setw(static_cast<int>(nodeCountWidth)) << list->size() << " | " 
+            << std::left  << std::setw(static_cast<int>(sortedWidth)) << (list->isSorted() ? sortedYes : sortedNo) << '\n';
+        return true;
+    });
+    std::cout << '\n';
+    std::cout.flags(originalFlags);
 }
 
 unsigned int Operator::printSettings() const {
@@ -543,7 +599,7 @@ void Operator::initializeList(std::string_view name, List& list) {
             bool firstNode = true;
             std::string buffer;
             for (const auto& value : list) {
-                std::cout << (firstNode ? "" : ", ") << ValueFormat::format(value, buffer);
+                std::cout << (firstNode ? "" : ", ") << ValueFormat::shortestRoundTrip(value, buffer);
                 firstNode = false;
             }
             std::cout << ".\n";
@@ -641,7 +697,7 @@ void Operator::loadVaultPerformer() {
         case F_Open:      std::cout << "Unable to open save file \"" << app.saveFileName() << "\". Load failed.\n"; break;
         case F_Partial:   printLog(false); std::cout << "To ignore encountered issues and load anyway, enable \"Partial Load\" in Settings.\n"; break;
         case F_NotFound:  std::cout << "Save file \"" << app.saveFileName() << "\" not found.\n"; break;
-        case S_EmptyFile: std::cout << "Save file is empty. Load complete.\n"; break;
+        case S_EmptyFile: std::cout << "Save file \"" << app.saveFileName() << "\" is empty. Load complete.\n"; break;
         case S_Partial:   printLog(true); break;
         case S_Full:      std::cout << "Load complete.\n";
     }
@@ -770,7 +826,10 @@ void Operator::listMerger() {
 
         std::cout << "Starting merge..." << std::endl;
         try {
-            *mergedList = *firstList + *secondList;
+            if (deleteOriginals)
+                *mergedList = std::move(*firstList) + std::move(*secondList);
+            else
+                *mergedList = *firstList + *secondList;
         } catch (const std::bad_alloc&) {
             std::cout << "Merge failed.\n";
             return;
@@ -795,7 +854,7 @@ void Operator::listMerger() {
         }
         std::cout << "Starting merge..." << std::endl;
         try {
-            *firstList += *secondList;
+            *firstList += std::move(*secondList);
         } catch (const std::bad_alloc&) {
             std::cout << "Merge failed.\n";
             return;

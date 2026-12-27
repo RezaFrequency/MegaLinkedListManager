@@ -58,16 +58,17 @@ bool fInput::isNumber(std::string_view s, double& result) noexcept {
     if (i < s.size() && (s[i] == 'e' || s[i] == 'E')) {
         if (++i < s.size() && (s[i] == '+' || s[i] == '-')) ++i; /* Accepting exponent signs */
         if (i == s.size() || !isDigit(s[i])) return false; /* Rejection trailing exponent symbol or sign, or a non-digit after either one */
-        while (i < s.size() && isDigit(s[i])) ++i; /* Advancing i past exponent digits */
+        for (; i < s.size() && isDigit(s[i]); ++i); /* Advancing i past exponent digits */
     }
     if (i != s.size()) return false; /* Rejecting extra characters */
     // Input conversion + Remaining validations
-    double value;
-    if (std::from_chars(s.data() + (hasLeadingPlus ? 1 : 0), s.data() + s.size(), value).ec != std::errc{} /* Rejecting overflow and underflow */
-    || (value == 0 && !significandIsZero)) return false; /* Rejecting nonzero underflows */
-    // Assigning the result after validations
-    result = value;
-    return true;
+    if (double value; std::from_chars(s.data() + (hasLeadingPlus ? 1 : 0), s.data() + s.size(), value).ec == std::errc{} /* Rejecting overflow and underflow */
+    && (value != 0 || significandIsZero)) { /* Rejecting nonzero underflows */
+        // Assigning the result after validations
+        result = value;
+        return true;
+    }
+    return false;
 }
 
 template <std::unsigned_integral T>
@@ -87,26 +88,25 @@ template bool fInput::isUnsigned<unsigned int>(std::string_view, unsigned int&) 
 template bool fInput::isUnsigned<std::size_t>(std::string_view, std::size_t&) noexcept;
 
 bool fInput::cleanString(std::string& s) {
-    if (s.empty()) return false;
+    if (s.empty()) return false; /* Rejecting empty input */
     const std::string::size_type n = s.size();
     std::string::size_type first = 0;
-    for (; first < n && std::isspace(static_cast<unsigned char>(s[first])); ++first);
-    if (first == n) return false;
-    for (std::string::size_type i = first; i < n; ++i) {
-        unsigned char c = static_cast<unsigned char>(s[i]);
-        if (!std::isspace(c) && !std::isprint(c)) return false;
-    }
+    for (; first < n && std::isspace(static_cast<unsigned char>(s[first])); ++first); /* Skipping leading whitespace */
+    if (first == n) return false; /* Rejecting all-whitespace input */
+    // Validating remaining characters
+    for (std::string::size_type i = first; i < n; ++i)
+        if (const unsigned char c = static_cast<unsigned char>(s[i]); !std::isspace(c) && !std::isprint(c)) return false; /* Rejecting non-printable characters */
+    // In-place sanitization
     std::string::size_type write = 0;
     bool inWhitespace = false;
     for (std::string::size_type read = first; read < n; ++read) {
-        unsigned char c = static_cast<unsigned char>(s[read]);
-        if (!std::isspace(c)) {
-            if (inWhitespace) s[write++] = ' ';
+        if (const unsigned char c = static_cast<unsigned char>(s[read]); !std::isspace(c)) {
+            if (inWhitespace) s[write++] = ' '; /* Collapsing whitespace */
             inWhitespace = false;
             s[write++] = static_cast<char>(c);
         } else inWhitespace = true;
     }
-    s.resize(write);
+    s.resize(write); /* Removing trailing whitespace */
     return true;
 }
 

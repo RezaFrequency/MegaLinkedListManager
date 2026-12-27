@@ -72,6 +72,7 @@ class Operator {
 
     void about() const;
 
+    // Prints each list's name, node count, and sorted status in aligned columns.
     void printLists() const;
 
     // Prints settings with 1-based ordinals and returns the number of settings.

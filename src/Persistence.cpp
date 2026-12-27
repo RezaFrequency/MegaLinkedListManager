@@ -61,7 +61,7 @@ bool Persistence::loadSettings(std::array<std::pair<std::string_view, unsigned i
     std::ifstream saveFile(settingscsv);
     if (!saveFile.is_open()) return false;
 
-    std::array<unsigned int, N> tempValues = {};
+    std::array<unsigned int, N> tempSettings = {};
     std::array<bool, N> seen = {};
     std::string line;
     unsigned int settingValue;
@@ -80,13 +80,13 @@ bool Persistence::loadSettings(std::array<std::pair<std::string_view, unsigned i
             }
         if (index == N || seen[index]) return false;
         if (!fInput::isUnsigned(std::string_view{line}.substr(commaPtr + 1), settingValue) || settingValue > 1) return false;
-        tempValues[index] = settingValue;
+        tempSettings[index] = settingValue;
         seen[index] = true;
         ++settingCount;
     }
     if (settingCount != N) return false;
 
-    for (std::size_t i = 0; i < N; ++i) settings[i].second = tempValues[i];
+    for (std::size_t i = 0; i < N; ++i) settings[i].second = tempSettings[i];
     return true;
 }
 template bool Persistence::loadSettings<4>(std::array<std::pair<std::string_view, unsigned int>, 4>&);
@@ -217,7 +217,7 @@ Persistence::SaveResult Persistence::saveVault(const Vault& vault, bool rejectPa
     bool saveError = false;
     vault.visitLists([&tempFile, &saveError, &buffer](std::string_view name, const List* list) {
         tempFile << name;
-        for (const auto& value : *list) tempFile << ',' << ValueFormat::format(value, buffer);
+        for (const auto& value : *list) tempFile << ',' << ValueFormat::shortestRoundTrip(value, buffer);
         tempFile << std::endl;
         if (!tempFile.fail()) return true;
         saveError = true;

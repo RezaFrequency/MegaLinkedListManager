@@ -204,8 +204,8 @@ std::optional<double> List::getSum() const noexcept {
     if (empty()) return std::nullopt;
     Accumulator accumulator;
     for (const auto& value : *this) if (!accumulator.add(value)) return std::nullopt;
-    const long double result = accumulator.total();
-    if (finiteDouble(result)) return static_cast<double>(result);
+    const long double sum = accumulator.total();
+    if (finiteDouble(sum)) return static_cast<double>(sum);
     return std::nullopt;
 }
 
@@ -213,8 +213,8 @@ std::optional<double> List::getAverage() const noexcept {
     if (empty()) return std::nullopt;
     Accumulator accumulator;
     for (const auto& value : *this) if (!accumulator.add(value)) return std::nullopt;
-    const long double result = accumulator.total() / static_cast<long double>(nodeCount);
-    if (finiteDouble(result)) return static_cast<double>(result);
+    const long double average = accumulator.total() / static_cast<long double>(nodeCount);
+    if (finiteDouble(average)) return static_cast<double>(average);
     return std::nullopt;
 }
 
@@ -396,20 +396,14 @@ List::UpdateResult List::updateNode(size_type locIndex, double newValue) noexcep
     if (locIndex == 0 || locIndex > nodeCount) return F_BadParam;
     // Updating + Sorted status tracking
     Node* loc = head;
-    double prevValue;
     bool anomaly = false;
-    for (size_type i = 1; i < locIndex; ++i, loc = loc->link) {
-        if (i == locIndex - 1)
-            prevValue = loc->info;
-        else
-            if (!anomaly) anomaly = loc->info > loc->link->info;
-    }
+    for (size_type i = 1; i < locIndex; ++i, loc = loc->link)
+        if (!anomaly && (!sorted || i == locIndex - 1)) anomaly = loc->info > ((i == locIndex - 1) ? newValue : loc->link->info);
     loc->info = newValue;
     // Sorted status tracking
     if (sorted)
-        sorted = (locIndex == 1) ? (nodeCount == 1 || loc->info <= loc->link->info) : (prevValue <= loc->info && (!loc->link || loc->info <= loc->link->info));
+        sorted = !anomaly && (!loc->link || loc->info <= loc->link->info);
     else if (!anomaly) {
-        if (locIndex != 1) anomaly = prevValue > loc->info;
         for (; loc->link; loc = loc->link) {
             if (!anomaly) anomaly = loc->info > loc->link->info;
             else break;
